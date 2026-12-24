@@ -1,0 +1,113 @@
+# StockPro — Project Roadmap & Implementation Phases
+
+> **Stack:** WildFly 31+ (Jakarta EE 10, Java 21) · Spring Boot 3 (Microservices & Spring Cloud Gateway) · React + Vite (`frontend/`) · Keycloak 24+ · PostgreSQL 16 (Neon in dev / Docker in prod) · MongoDB 7 · Redis · ActiveMQ Artemis · JAX-WS (Douane SOAP) · Prometheus + Grafana · Docker Compose
+
+---
+
+## Target Monorepo Structure
+
+```text
+StockPro/
+├── backend/                  # Cœur Jakarta EE 10 (WildFly 31+) + Portail interne (JSP/JSTL)
+├── frontend/                 # Espace client (React + Vite + Tailwind)
+├── api-gateway/              # Spring Cloud Gateway (JWT, rate limiting, correlation ID)
+├── discovery-server/         # Eureka (service discovery for Gateway + microservices)
+├── procurement-svc/          # Spring Boot 3 (achats, fournisseurs, RM-04)
+├── inventory-svc/            # Spring Boot 3 (comptages, écarts, RM-05)
+├── billing-service/          # Spring Boot 3 (factures, PDF, client SOAP Douane, RM-03)
+├── notification-svc/         # Spring Boot 3 (MongoDB, MailHog email, SMS, WebSocket)
+├── douane-soap/              # JAX-WS SOAP simulator (separate container)
+├── infra/                    # Keycloak realm export, Prometheus/Grafana configs, init SQL
+├── .env.example              # Environment template (no secrets committed)
+└── docker-compose.yml        # Full stack orchestration
+```
+
+---
+
+## Phase 1 — Foundation, Environment & Shared Infrastructure
+
+**Goal:** Get the monorepo, build tooling, and shared Docker infrastructure running cleanly.
+
+- [ ] Upgrade `backend/pom.xml` to **Java 21** and **Jakarta EE 10** (`10.0.0`) + PostgreSQL JDBC driver + WildFly plugins/dependencies.
+- [ ] Configure `backend/src/main/resources/META-INF/persistence.xml` for **JPA 3.1 / Hibernate** (compatible with Neon PostgreSQL in dev and Docker PostgreSQL 16 in production).
+- [ ] Create `.env.example` (DB URLs/credentials, Keycloak realm/client secrets, mail, ports).
+- [ ] Create `docker-compose.yml` with separate networks (`frontend`, `backend`, `data`), healthchecks, and named volumes for shared infrastructure:
+  - **PostgreSQL 16** (1 database per service: `stockpro_core`, `stockpro_procurement`, `stockpro_inventory`, `stockpro_billing`)
+  - **MongoDB 7** (`stockpro_notifications`)
+  - **Redis** (Gateway rate limiting & sessions)
+  - **ActiveMQ Artemis** (1 queue for counts/anomalies, 1 topic for business events, DLQ)
+  - **Keycloak 24+** (`stockpro` realm with 7 roles: `ADMIN`, `CHEF_ENTREPOT`, `PREPARATEUR`, `ACHETEUR`, `TRANSITAIRE`, `COMPTABLE`, `CLIENT`; password policy + lockout)
+  - **MailHog** (SMTP test server)
+  - **Prometheus + Grafana** (metrics & dashboards)
+
+---
+
+## Phase 2 — Cœur Jakarta EE (`backend/` on WildFly 31+)
+
+**Goal:** Build the core warehouse domain, business rules, internal JSP/JSTL portal, REST APIs, and JMS/WebSocket integration.
+
+### 2.1 Domain & Persistence (JPA / Hibernate)
+- [ ] **15+ JPA entities** covering `1-1`, `1-N`, `N-N` relationships, `@Embeddable`, `@Version` (optimistic locking), `@PrePersist`, and `@Inheritance` (e.g., `Mouvement` → `Entree`, `Sortie`, `Transfert`).
+- [ ] Named queries & **Criteria API** for paginated multi-criteria search (`F-05`).
+- [ ] **Bean Validation** (standard + custom validators for `RM-02`).
+- [ ] Seed dataset loader (`D-11`: 2 warehouses, 2,000 locations, 500 items, 10 clients, 20 suppliers, 1 account per role).
+
+### 2.2 Business Logic (EJB & Business Rules)
+- [ ] `@Stateless` services for Articles/Locations (`F-01`–`F-05`), Receptions/Orders (`F-06`–`F-10`), Picking/Shipping (`F-11`–`F-14`), Admin (`F-33`–`F-35`).
+- [ ] `@Stateful` EJB for multi-step outbound order wizard (`F-07`).
+- [ ] `@Singleton @Startup` for reference caches & dashboard aggregation.
+- [ ] `@Schedule` Timer EJB for `RM-01` (24h unvalidated reservation release & 4h waitlist promotion) and carrier reminders (`F-10`).
+- [ ] `@Asynchronous` methods + explicit JTA transactions (`REQUIRED`, `REQUIRES_NEW`).
+- [ ] `@AroundInvoke` audit interceptor for `RM-08` (append-only audit log: user, action, entity, timestamp, IP).
+- [ ] Enforce `RM-02` (5% weight variance / dangerous goods), `RM-06` (capacity, max 2 waves/picker, client contract & unpaid invoices), `RM-07` (concurrent picking/reservation locking).
+
+### 2.3 Security, Web Layer (Portail Interne), REST & Real-Time
+- [ ] **Jakarta Security** (`@OpenIdAuthenticationMechanismDefinition`, `@DeclareRoles`, `@RolesAllowed`, server-side RBAC + resource ownership checks `S-06`–`S-08`).
+- [ ] **Servlets + 3 Filters + 1 Listener:** security headers (`CSP`, `X-Content-Type-Options`, `X-Frame-Options`, `HSTS`), request logging, UTF-8 encoding, multipart file upload (`F-04`, MIME/size validation, outside web root).
+- [ ] **JSP / JSTL (Portail Interne):** zero scriptlets, `c:` & `fmt:` i18n (FR/EN), at least 1 custom `.tag`, shared layout, CSRF tokens (`S-09`), XSS escaping (`S-10`).
+- [ ] **JAX-RS (`/api/v1`):** OpenAPI/Swagger docs, DTOs only (no exposed JPA entities), `ExceptionMapper`.
+- [ ] **WebSocket:** authenticated real-time supervision (`F-28`), warehouse chat (`F-29`), and alerts.
+- [ ] **JMS (MDB + Producers):** publish domain events to topic, consume counts/anomalies from queue, configure DLQ.
+- [ ] **Reporting & Exports (`F-30`–`F-32`):** KPIs + PDF (delivery notes, labels) & Excel exports.
+
+---
+
+## Phase 3 — SOAP Simulator & Microservices
+
+**Goal:** Build the external Douane SOAP service and the 4 Spring Boot 3 microservices with isolated databases.
+
+- [ ] **`douane-soap`:** Standalone JAX-WS SOAP service container returning customs duties/taxes by nomenclature & origin, with WSDL delivered.
+- [ ] **`notification-svc`:** Consumes JMS/RabbitMQ events (`F-25`), persists notification history in **MongoDB** (`F-27`), sends emails via **MailHog** (`F-26`), simulates SMS, and pushes real-time notifications.
+- [ ] **`procurement-svc`:** Suppliers, purchase catalogs, purchase orders, delivery tracking (`F-15`–`F-18`), and restock alerts (`RM-04`: below reorder point → purchase proposal; block expired DLUO lots).
+- [ ] **`inventory-svc`:** Async cycle count & anomaly ingestion (`F-19`), lifecycle `DECLAREE → EN_VERIFICATION → CORRIGEE/REJETEE → CLOTUREE` (`F-20`), critical variance > 2% & cold-zone temperature alerts < 1 min (`RM-05`).
+- [ ] **`billing-service`:** Monthly automated billing (`F-22`), PDF invoices & payments (`F-24`), JAX-WS client calling `douane-soap` with **Resilience4j** circuit breaker & `EN_ATTENTE_DOUANE` fallback (`RM-03`, `F-23`).
+
+---
+
+## Phase 4 — API Gateway & Espace Client (`frontend/`)
+
+**Goal:** Unify routing, security, and the client-facing React application.
+
+- [ ] **`discovery-server`:** Eureka service registry + centralized configuration.
+- [ ] **`api-gateway` (Spring Cloud Gateway):**
+  - Routes `/api/**` to WildFly and microservices.
+  - OAuth2 Resource Server JWT validation (signature, expiration, audience).
+  - Redis-backed rate limiting (`100 req/min/user`, `S-14`).
+  - Correlation ID propagation (`D-14`).
+- [ ] **`frontend/` (React + Vite + Tailwind — Espace Client):**
+  - Keycloak OIDC login flow (`CLIENT` role).
+  - Views: Client Stock (`F-05`), Multi-step Outbound Orders (`F-07`, `RM-01`), Shipment Tracking (`F-13`), Invoices & Payments (`F-24`), Real-time Notifications (`F-26`, `F-27`).
+
+---
+
+## Phase 5 — Testing, Observability, Containerization & CI/CD
+
+**Goal:** Meet all quality gates, security checks, and one-command deployment (`docker compose up -d`).
+
+- [ ] **Automated Tests:** JUnit 5 + Mockito + Testcontainers (`RM01Test` through `RM08Test`), minimum **60% JaCoCo** coverage on core business logic.
+- [ ] **Observability (`D-12`–`D-14`):** Health/metrics endpoints (MicroProfile Health/Metrics on WildFly, Spring Actuator on microservices), JSON structured logs with correlation ID, Grafana dashboard (RPS, latency, errors, JMS queue depth).
+- [ ] **Dockerfiles & Compose (`D-08`–`D-10`):** Multi-stage Maven builds with non-root runtime user for every service; `docker-compose.yml` (local build) & `docker-compose.prod.yml` (GHCR images).
+- [ ] **GitHub Actions (`D-01`–`D-07`):**
+  - `ci.yml`: Maven build → unit/integration tests → JaCoCo ≥ 60% → SonarCloud → OWASP Dependency-Check & Trivy scan.
+  - `release.yml`: On tag `v*`, build & push Docker images to GHCR (`v0.1.0`, `v0.2.0`, `v1.0.0`).
+- [ ] **Deliverables:** `README.md` (architecture, URLs, test accounts, CI badges), OpenAPI/Swagger + WSDL + Postman collection, Technical Report (15–25 pages PDF), 5-min demo video.
