@@ -68,7 +68,18 @@ public class OrderService {
         var lines = order.getLignes().stream().map(l -> new Line(l.getArticle().getId(),
                 l.getReference(), l.getDesignation(), l.getQuantite())).toList();
         return new Summary(order.getId(), order.getCreeLe(), order.getStatut(), order.getEntrepot().getNom(),
-                lines, order.getAdresse(), order.getTransporteur(), order.getAttenteLe(), order.getExpiration(), allocations(order));
+                lines, order.getAdresse(), order.getTransporteur(), order.getAttenteLe(), order.getExpiration(), allocations(order),
+                packingAlerts(order));
+    }
+
+    private List<PackingAlert> packingAlerts(CommandeSortie order) {
+        if (order.getStatut() != CommandeSortie.Statut.COLIS_BLOQUE
+                && order.getStatut() != CommandeSortie.Statut.COLISEE) return List.of();
+        return em.createQuery("""
+                select p.id, p.alertedAt from Colis p where p.commande=:order
+                and p.alertedAt is not null order by p.id
+                """, Object[].class).setParameter("order", order).getResultStream()
+                .map(row -> new PackingAlert((Long) row[0], (java.time.Instant) row[1])).toList();
     }
 
     private List<Allocation> allocations(CommandeSortie order) {

@@ -15,7 +15,7 @@ infra/keycloak/init-demo.sh
 (cd backend && ./mvnw clean verify)
 ```
 
-The second script starts PostgreSQL at 127.0.0.1:5433 and Keycloak at localhost:8180, initializes V1 and V2 if missing, applies the V3 history view, V4 receiving schema, V5 outbound orders, V6 reservations, V7 waitlist, V8 dock schedule and V9 picking waves, and links seven demo users to their Keycloak subjects. Run it only on the local demonstration database. The local volumes persist after Compose stops. A repeat run keeps existing accounts and assignments. The scripts are for bootstrapping the demo, not general schema upgrades.
+The second script starts PostgreSQL at 127.0.0.1:5433 and Keycloak at localhost:8180, initializes V1 and V2 if missing, applies the V3 history view, V4 receiving schema, V5 outbound orders, V6 reservations, V7 waitlist, V8 dock schedule, V9 picking waves and V10 packing, and links seven demo users to their Keycloak subjects. Run it only on the local demonstration database. The local volumes persist after Compose stops. A repeat run keeps existing accounts and assignments. The scripts are for bootstrapping the demo, not general schema upgrades.
 
 Maven runs the React production build and packages the frontend and REST API together in `backend/target/stockpro.war`. The JDBC driver is staged under `backend/target/drivers`. Integration tests start a disposable PostgreSQL 16 container with independent credentials and a random port. Use `./mvnw test` inside backend for unit tests only.
 
@@ -141,6 +141,17 @@ Apply `V9__picking.sql` before deployment. Set `affectation_entrepot.preparation
 4. Use **Completed** for the picking history. Refresh to view work recorded in other sessions.
 
 Run `python3 infra/keycloak/check-picking.py --disposable-env "$DEMO_TEST_ENV"` on a fresh isolated demo deployment after loading `infra/keycloak/fefo-test.sql`. The test consumes stock. Use a separate fresh deployment for the F-08/F-09 checks.
+
+### Packing checks (F-12)
+
+Apply [V10](backend/src/main/resources/db/migration/V10__packing.sql) before deploying to an existing database. Configure the instructor’s compatibility table as described in [database.md](docs/database.md#packing-f-12). No official compatibility data is included.
+
+1. As the assigned PREPARATEUR, open **Packing → Ready to pack** after picking a complete order. Choose **Pack order**. The first parcel contains the picked quantities by default. Reduce a quantity and select **Add parcel** to move the remainder to another parcel.
+2. Enter each measured weight in whole grams. **Check and save** rejects incorrect totals. A deviation greater than 5% or an incompatible or unverified mix of different danger classes blocks the affected parcel. The expected weight is the sum of the catalog item weights without packaging tare.
+3. As the CHEF_ENTREPOT for that site, review **Packing → Blocked**. Each release requires a justification. The order becomes packed only when all parcels have passed or been released.
+4. As CLIENT, refresh **Outbound orders** to see the release alerts. Internal justifications are not shared.
+
+To test, start with an isolated demo database. Load `infra/keycloak/fefo-test.sql` followed by `infra/keycloak/packing-test.sql`. Use `python3 infra/keycloak/check-packing.py --disposable-env "$DEMO_TEST_ENV"` on this deployment only. The fixture uses fictional classes and the test consumes stock.
 
 ### Verify authorization
 

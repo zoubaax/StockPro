@@ -9,6 +9,8 @@ const labels = {
   VALIDEE: 'Validated',
   EN_PREPARATION: 'Picking in progress',
   PREPAREE: 'Picked',
+  COLIS_BLOQUE: 'Packing on hold',
+  COLISEE: 'Packed',
   ANNULEE: 'Cancelled',
 }
 

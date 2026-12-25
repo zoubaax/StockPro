@@ -54,7 +54,7 @@ StockPro/
 - [x] **16 JPA entities** covering `1-1`, `1-N`, `N-N` relationships, `@Embeddable`, `@Version` (optimistic locking), `@PrePersist`, and `@Inheritance` (e.g., `Mouvement` → `Entree`, `Sortie`, `Transfert`).
 - [x] Named queries for client article lookup and movement history.
 - [x] **Criteria API** for paginated multi-criteria search (`F-05`).
-- [ ] **Bean Validation** (standard + custom validators for `RM-02`).
+- [x] **Bean Validation** (standard + custom validators for `RM-02`).
 - [ ] Seed dataset loader (`D-11`: 2 warehouses, 2,000 locations, 500 items, 10 clients, 20 suppliers, 1 account per role).
 
 ### 2.2 Business Logic (EJB & Business Rules)
@@ -65,14 +65,16 @@ StockPro/
 - [x] Waiting list with FIFO priority per article, JMS reassignment after receiving or release, and 4-hour offers (`F-09`).
 - [x] Dock appointments, conflict checks, daily schedule and carrier reminders (`F-10`).
 - [x] Picking waves for validated orders, aisle-grouped routes, two active waves per picker and concurrent pick protection (`F-11`).
-- [ ] `@Stateless` services for Packing/Shipping (`F-12`–`F-14`), Admin (`F-33`–`F-35`).
+- [x] Parcel checks, manager release with justification and JMS client alerts (`F-12`, `RM-02`).
+- [ ] Import the instructor-provided hazard compatibility data when available. Unlisted mixed classes require review.
+- [ ] `@Stateless` services for Shipping (`F-13`–`F-14`), Admin (`F-33`–`F-35`).
 - [x] `@Stateful` EJB for multi-step outbound orders, CLIENT-scoped REST and React wizard (`F-07`).
 - [ ] `@Singleton @Startup` for reference caches & dashboard aggregation.
 - [x] `@Schedule` Timer EJB for `RM-01` (24h reservation expiry and 4h waiting-list offer expiry).
 - [x] Carrier reminders via EJB timer and Jakarta Mail with MailHog (`F-10`).
 - [ ] `@Asynchronous` methods + explicit JTA transactions (`REQUIRED`, `REQUIRES_NEW`).
 - [ ] `@AroundInvoke` audit interceptor for `RM-08` (append-only audit log: user, action, entity, timestamp, IP).
-- [ ] Enforce `RM-02` (5% weight variance / dangerous goods), `RM-06` (capacity, client contract & unpaid invoices).
+- [ ] Enforce `RM-06` (capacity, client contract & unpaid invoices).
 - [x] `RM-07` concurrent picking and reservation locking.
 
 ### 2.3 Security, Web Layer (Portail Interne), REST & Real-Time

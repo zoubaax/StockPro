@@ -1,0 +1,12 @@
+.pack-tabs {margin-bottom:20px; flex-wrap:wrap}
+.pack-tabs button, .packing [role=status] {padding:10px 15px; border-radius:9px}
+.pack-tabs [aria-pressed=true], .packing [role=status] {color:#174e40; background:#e3efe6}
+.pack-job {margin-bottom:16px; overflow-wrap:anywhere}
+.pack-result {border-top:1px solid #d4dfd8; padding:16px 0}
+.pack-result p {margin:8px 0}
+.pack-wide {grid-column:1/-1; min-width:0; overflow-wrap:anywhere}
+.pack-box {display:grid; gap:12px; padding:14px; margin:0; border:1px solid #c9d9d0; border-radius:12px}
+.pack-box legend {font-weight:650; padding:0 6px}
+.pack-box .pack-item {display:grid; align-items:center; grid-template-columns:minmax(0,1fr) 90px; gap:12px}
+.pack-item small {display:block; margin-top:5px}
+.packing .pack-warning {color:#913919; background:#fff1e8; padding:12px; border-radius:10px}

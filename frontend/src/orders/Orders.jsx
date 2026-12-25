@@ -44,6 +44,9 @@ export default function Orders() {
         <div><h2>Order #{order.id}</h2><small>{new Date(order.created).toLocaleString()}</small></div>
         <OrderStatus status={order.status} />
       </div>
+      {order.packingAlerts?.map(alert => <p role="status" key={alert.parcelId}>
+        Parcel #{alert.parcelId} was released by a warehouse manager after a packing check on {new Date(alert.sentAt).toLocaleString()}.
+      </p>)}
       <OrderDetails {...order} />
       <Reservation order={order} changed={refresh} />
     </article>)}

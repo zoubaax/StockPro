@@ -26,7 +26,8 @@ public final class Orders {
     public record Review(Basket basket, AdresseLivraison address, String carrier) implements Serializable {}
     public record Confirmation(@NotNull UUID token) {}
     public record Allocation(String reference, String lot, LocalDate expiry, long quantity) {}
+    public record PackingAlert(long parcelId, Instant sentAt) {}
     public record Summary(long id, Instant created, CommandeSortie.Statut status, String warehouse,
                           List<Line> lines, AdresseLivraison address, String carrier,
-                          Instant queuedAt, Instant expiresAt, List<Allocation> allocations) {}
+                          Instant queuedAt, Instant expiresAt, List<Allocation> allocations, List<PackingAlert> packingAlerts) {}
 }

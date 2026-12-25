@@ -197,3 +197,17 @@ A reminder worker locks the receipt and rechecks its slot, completion and send s
 [V9](../backend/src/main/resources/db/migration/V9__picking.sql) links orders to a warehouse wave and each picked reservation to a unique stock movement. The manager locks the picker before checking the two-wave limit and locks the selected orders by id. Only validated orders from that warehouse enter `EN_PREPARATION`.
 
 The assigned picker confirms a full allocation. The wave and stock row are locked in the transaction. The movement, balance updates and order transition to `PREPAREE` commit together. Duplicate confirmations return HTTP 409. Picking reduces both balances equally, leaving available units unchanged.
+
+### Packing (F-12)
+
+[V10](../backend/src/main/resources/db/migration/V10__packing.sql) stores each parcel in `colis` with its expected and measured weight, operator, time and any reason for a hold. `contenu_colis` snapshots the quantities, unit weights and hazard classes from the order lines at inspection. The order lock prevents duplicate submissions and serializes releases. Packing creates no additional stock movement.
+
+The instructor’s compatibility matrix is external to this repository. Import reviewed pairs into `compatibilite_danger(classe_a, classe_b, compatible)`. Use trimmed uppercase catalog class names and one row per unordered pair. A false value means incompatible. Only an explicit true value permits a mix of different named classes without review. A missing mixed pair blocks the parcel as unverified. Empty classes are ignored. A single class does not require a mixed-class rule.
+
+For a reviewed UTF-8 CSV with this header, use psql against the intended database.
+
+```sql
+\copy compatibilite_danger(classe_a,classe_b,compatible) FROM 'compatibility.csv' WITH (FORMAT csv, HEADER true, ENCODING 'UTF8')
+```
+
+A blocked order stays in `COLIS_BLOQUE` until every blocked parcel has a manager, timestamp and nonblank justification. A JMS message per release triggers an idempotent update to `alerte_le`. The client order API returns only the parcel id and notification timestamp. Passed or fully released orders enter `COLISEE`.
