@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import ma.upf.j2ee.backend.catalog.Catalog.Option;
 import ma.upf.j2ee.backend.domain.AdresseLivraison;
+import ma.upf.j2ee.backend.domain.Expedition;
 import ma.upf.j2ee.backend.domain.CommandeSortie;
 
 import java.io.Serializable;
@@ -27,7 +28,13 @@ public final class Orders {
     public record Confirmation(@NotNull UUID token) {}
     public record Allocation(String reference, String lot, LocalDate expiry, long quantity) {}
     public record PackingAlert(long parcelId, Instant sentAt) {}
+    public record Tracking(String carrier, String trackingNumber, Instant departedAt) {
+        static Tracking from(Expedition shipment) {
+            return new Tracking(shipment.getCarrier(), shipment.getTrackingNumber(), shipment.getDepartedAt());
+        }
+    }
     public record Summary(long id, Instant created, CommandeSortie.Statut status, String warehouse,
                           List<Line> lines, AdresseLivraison address, String carrier,
-                          Instant queuedAt, Instant expiresAt, List<Allocation> allocations, List<PackingAlert> packingAlerts) {}
+                          Instant queuedAt, Instant expiresAt, List<Allocation> allocations, List<PackingAlert> packingAlerts,
+                          Tracking shipment) {}
 }

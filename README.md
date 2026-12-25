@@ -15,7 +15,7 @@ infra/keycloak/init-demo.sh
 (cd backend && ./mvnw clean verify)
 ```
 
-The second script starts PostgreSQL at 127.0.0.1:5433 and Keycloak at localhost:8180, initializes V1 and V2 if missing, applies the V3 history view, V4 receiving schema, V5 outbound orders, V6 reservations, V7 waitlist, V8 dock schedule, V9 picking waves and V10 packing, and links seven demo users to their Keycloak subjects. Run it only on the local demonstration database. The local volumes persist after Compose stops. A repeat run keeps existing accounts and assignments. The scripts are for bootstrapping the demo, not general schema upgrades.
+The second script starts PostgreSQL at 127.0.0.1:5433 and Keycloak at localhost:8180, initializes V1 and V2 if missing, applies the V3 history view, V4 receiving schema, V5 outbound orders, V6 reservations, V7 waitlist, V8 dock schedule, V9 picking waves, V10 packing and V11 shipments, and links seven demo users to their Keycloak subjects. Run it only on the local demonstration database. The local volumes persist after Compose stops. A repeat run keeps existing accounts and assignments. The scripts are for bootstrapping the demo, not general schema upgrades.
 
 Maven runs the React production build and packages the frontend and REST API together in `backend/target/stockpro.war`. The JDBC driver is staged under `backend/target/drivers`. Integration tests start a disposable PostgreSQL 16 container with independent credentials and a random port. Use `./mvnw test` inside backend for unit tests only.
 
@@ -152,6 +152,18 @@ Apply [V10](backend/src/main/resources/db/migration/V10__packing.sql) before dep
 4. As CLIENT, refresh **Outbound orders** to see the release alerts. Internal justifications are not shared.
 
 To test, start with an isolated demo database. Load `infra/keycloak/fefo-test.sql` followed by `infra/keycloak/packing-test.sql`. Use `python3 infra/keycloak/check-packing.py --disposable-env "$DEMO_TEST_ENV"` on this deployment only. The fixture uses fictional classes and the test consumes stock.
+
+### Shipment departure and tracking (F-13)
+
+Apply [V11](backend/src/main/resources/db/migration/V11__shipments.sql) before deploying to an existing database. New demo setups include the migration.
+
+1. As CHEF_ENTREPOT, open **Shipments → Ready to ship**. Confirm the recipient, destination and parcel list. **Record departure** opens a form with the requested carrier already filled in.
+2. Enter the actual carrier and tracking number. Select **Confirm departure** once all parcels have left the warehouse. This records a single departure for the entire order. The original carrier request stays on the order.
+3. As CLIENT, open **Shipments** or refresh **Outbound orders**. The actual carrier, tracking number and departure time are visible. Use **Copy** to copy the tracking number. Search **Shipments** by carrier or tracking number. The manager can search assigned warehouses under **Departures**.
+
+Tracking shows the confirmed warehouse departure. It does not poll an external carrier for delivery events. All timestamps are displayed in the browser’s local time.
+
+Run `python3 infra/keycloak/check-shipping.py --disposable-env "$DEMO_TEST_ENV"` against an isolated demo deployment with `infra/keycloak/fefo-test.sql` loaded. The test creates and picks orders, checks packing holds, races two departures and verifies tracking visibility and stock balances.
 
 ### Verify authorization
 

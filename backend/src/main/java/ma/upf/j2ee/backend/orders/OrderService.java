@@ -69,12 +69,14 @@ public class OrderService {
                 l.getReference(), l.getDesignation(), l.getQuantite())).toList();
         return new Summary(order.getId(), order.getCreeLe(), order.getStatut(), order.getEntrepot().getNom(),
                 lines, order.getAdresse(), order.getTransporteur(), order.getAttenteLe(), order.getExpiration(), allocations(order),
-                packingAlerts(order));
+                packingAlerts(order), order.getStatut() == CommandeSortie.Statut.EXPEDIEE
+                        ? Tracking.from(em.find(Expedition.class, order.getId())) : null);
     }
 
     private List<PackingAlert> packingAlerts(CommandeSortie order) {
         if (order.getStatut() != CommandeSortie.Statut.COLIS_BLOQUE
-                && order.getStatut() != CommandeSortie.Statut.COLISEE) return List.of();
+                && order.getStatut() != CommandeSortie.Statut.COLISEE
+                && order.getStatut() != CommandeSortie.Statut.EXPEDIEE) return List.of();
         return em.createQuery("""
                 select p.id, p.alertedAt from Colis p where p.commande=:order
                 and p.alertedAt is not null order by p.id

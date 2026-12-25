@@ -211,3 +211,11 @@ For a reviewed UTF-8 CSV with this header, use psql against the intended databas
 ```
 
 A blocked order stays in `COLIS_BLOQUE` until every blocked parcel has a manager, timestamp and nonblank justification. A JMS message per release triggers an idempotent update to `alerte_le`. The client order API returns only the parcel id and notification timestamp. Passed or fully released orders enter `COLISEE`.
+
+### Shipments (F-13)
+
+[V11](../backend/src/main/resources/db/migration/V11__shipments.sql) stores one departure per order in `expedition`. Its primary key references the order. The actual carrier and tracking number form a case-insensitive unique pair. The database records the timestamp and the server supplies the manager’s user id. The requested carrier remains on `commande_sortie`.
+
+The manager’s `POST /api/v1/shipments/{order}/depart` locks the order, checks warehouse assignment, requires `COLISEE` and rechecks that the shipment has parcels and none are held. The insert and transition to `EXPEDIEE` commit together. Duplicate submissions return HTTP 409. Picking already updated the balances, so shipping creates no stock movement.
+
+`GET /api/v1/shipments/ready` is restricted to the manager’s warehouses. `GET /api/v1/shipments?page=0&q=...` returns departures for the current client or managed warehouses. The client order summary preserves packing alerts and adds the shipment details.

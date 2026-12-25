@@ -11,6 +11,7 @@ const labels = {
   PREPAREE: 'Picked',
   COLIS_BLOQUE: 'Packing on hold',
   COLISEE: 'Packed',
+  EXPEDIEE: 'Shipped',
   ANNULEE: 'Cancelled',
 }
 

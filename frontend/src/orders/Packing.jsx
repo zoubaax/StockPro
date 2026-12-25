@@ -94,6 +94,7 @@ export default function Packing({ role }) {
     </div>}
     {query.data?.items.map(job => <article className="panel pack-job" key={job.id}>
       <div className="heading"><h2>Order #{job.id} · {job.warehouse}</h2>
+        {job.state === 'EXPEDIEE' && <strong>Shipped</strong>}
         {!manager && state === 'PREPAREE' && <button className="action" onClick={() => setEditing({ job })}>Pack order</button>}
       </div>
       {state === 'PREPAREE' && job.lines.map(l => <p key={l.id}>

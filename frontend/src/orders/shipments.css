@@ -1,0 +1,11 @@
+.shipments .panel {margin-bottom:18px; overflow-wrap:anywhere}
+.shipments input[type=search] {max-width:330px}
+.shipments [aria-pressed], .dispatch-notice {padding:10px 15px; border-radius:9px}
+.shipments [aria-pressed=true], .dispatch-notice {background:#e3efe6; color:#174e40}
+.dispatch-route, .tracking {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:16px; line-height:1.5}
+.dispatch-route small, .tracking small {display:block}
+.dispatch-route span {display:inline-block; margin-right:14px}
+.tracking {margin-top:18px; padding:14px 18px; border-radius:12px; background:#edf5ef; color:#174e40; overflow-wrap:anywhere}
+.tracking-number {user-select:all; font-variant-numeric:tabular-nums}
+.tracking button {margin-left:10px; font-size:14px; color:#19624d; text-decoration:underline}
+.shipments .editor {overflow-wrap:anywhere}

@@ -8,6 +8,7 @@ import Receptions from './receiving/Receptions'
 import Orders from './orders/Orders'
 import Waves from './orders/Waves'
 import Packing from './orders/Packing'
+import Shipments from './orders/Shipments'
 import Locations from './catalog/Locations'
 import './App.css'
 import './workspace.css'
@@ -109,6 +110,7 @@ const icons = {
   Overview: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   Articles: 'M12 2 2 7v10l10 5 10-5V7L12 2Zm0 20V12L2 7m10 5 10-5M7 4.5l10 5',
   Receptions: 'M3 4h18v16H3z M12 4v10m-4-4 4 4 4-4M7 17h10',
+  Shipments: 'M2 17V5h12v12H8 M14 9h4l4 5v3h-2 M14 17h2 M8 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0 M20 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
   Packing: 'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M8 5l9 5',
   'Picking waves': 'M9 5h11v16H4V5h3m1-2h8v4H8z M8 12l2 2 5-5 M8 17h8',
   'Outbound orders': 'M3 4h18v16H3z M12 16V8m-4 4 4-4 4 4',
@@ -126,6 +128,7 @@ function Dashboard({ session, refresh }) {
   if (['ADMIN', 'CHEF_ENTREPOT', 'PREPARATEUR'].includes(role)) pages.push('Receptions')
   if (['CHEF_ENTREPOT', 'PREPARATEUR'].includes(role)) pages.push('Picking waves', 'Packing')
   if (role === 'CLIENT') pages.push('Outbound orders')
+  if (['CHEF_ENTREPOT', 'CLIENT'].includes(role)) pages.push('Shipments')
   pages.push('My access')
 
   function navigate(next) {
@@ -152,6 +155,7 @@ function Dashboard({ session, refresh }) {
     <main>
       {page === 'Articles' ? <Articles role={role} /> :
         page === 'Receptions' ? <Receptions role={role} /> :
+        page === 'Shipments' ? <Shipments role={role} /> :
         page === 'Packing' ? <Packing role={role} /> :
         page === 'Picking waves' ? <Waves role={role} /> :
         page === 'Outbound orders' ? <Orders /> :

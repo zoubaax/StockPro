@@ -41,10 +41,11 @@ public class PackingService {
         var user = access.current();
         boolean manager = user.roles().contains("CHEF_ENTREPOT");
         if (user.warehouseIds().isEmpty()) return new Page<>(List.of(), false);
+        var states = state.equals("COLISEE") ? List.of(COLISEE, EXPEDIEE) : List.of(CommandeSortie.Statut.valueOf(state));
         var query = em.createQuery("""
-                select c from CommandeSortie c where c.statut=:state and c.entrepot.id in :sites
+                select c from CommandeSortie c where c.statut in :states and c.entrepot.id in :sites
                 """ + (manager ? "" : " and c.vague.preparateur.id=:picker") + " order by c.id desc",
-                CommandeSortie.class).setParameter("state", CommandeSortie.Statut.valueOf(state))
+                CommandeSortie.class).setParameter("states", states)
                 .setParameter("sites", user.warehouseIds());
         if (!manager) query.setParameter("picker", user.id());
         var rows = query.setFirstResult(page * 10).setMaxResults(11).getResultList();

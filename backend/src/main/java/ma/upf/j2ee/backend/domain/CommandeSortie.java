@@ -9,7 +9,7 @@ import java.util.*;
 @Entity
 @Table(name = "commande_sortie")
 public class CommandeSortie extends EntiteVersionnee {
-    public enum Statut { EN_ATTENTE_RESERVATION, EN_LISTE_ATTENTE, RESERVEE, VALIDEE, EN_PREPARATION, PREPAREE, COLIS_BLOQUE, COLISEE, ANNULEE }
+    public enum Statut { EN_ATTENTE_RESERVATION, EN_LISTE_ATTENTE, RESERVEE, VALIDEE, EN_PREPARATION, PREPAREE, COLIS_BLOQUE, COLISEE, EXPEDIEE, ANNULEE }
 
     @Column(nullable = false, unique = true)
     private UUID demande;
@@ -107,6 +107,11 @@ public class CommandeSortie extends EntiteVersionnee {
     public void controlerColis(boolean blocked) {
         if (statut != Statut.PREPAREE && statut != Statut.COLIS_BLOQUE) throw new IllegalStateException();
         statut = blocked ? Statut.COLIS_BLOQUE : Statut.COLISEE;
+    }
+
+    public void expedier() {
+        if (statut != Statut.COLISEE) throw new IllegalStateException();
+        statut = Statut.EXPEDIEE;
     }
 
     public Vague getVague() { return vague; }

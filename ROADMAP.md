@@ -67,7 +67,8 @@ StockPro/
 - [x] Picking waves for validated orders, aisle-grouped routes, two active waves per picker and concurrent pick protection (`F-11`).
 - [x] Parcel checks, manager release with justification and JMS client alerts (`F-12`, `RM-02`).
 - [ ] Import the instructor-provided hazard compatibility data when available. Unlisted mixed classes require review.
-- [ ] `@Stateless` services for Shipping (`F-13`–`F-14`), Admin (`F-33`–`F-35`).
+- [x] Shipment departure, carrier and tracking number, warehouse history and client tracking (`F-13`).
+- [ ] Delivery notes and parcel labels in PDF (`F-14`), Admin (`F-33`–`F-35`).
 - [x] `@Stateful` EJB for multi-step outbound orders, CLIENT-scoped REST and React wizard (`F-07`).
 - [ ] `@Singleton @Startup` for reference caches & dashboard aggregation.
 - [x] `@Schedule` Timer EJB for `RM-01` (24h reservation expiry and 4h waiting-list offer expiry).
@@ -113,7 +114,8 @@ StockPro/
   - Correlation ID propagation (`D-14`).
 - [ ] **`frontend/` (React + Vite + Tailwind — Espace Client):**
   - [x] Keycloak OIDC through the WildFly session and role-based React dashboard for all seven roles.
-  - Views: Client Stock (`F-05`), Multi-step Outbound Orders (`F-07`, `RM-01`), Shipment Tracking (`F-13`), Invoices & Payments (`F-24`), Real-time Notifications (`F-26`, `F-27`).
+  - [x] Client shipment history and tracking on outbound orders (`F-13`).
+  - Views: Client Stock (`F-05`), Multi-step Outbound Orders (`F-07`, `RM-01`), Invoices & Payments (`F-24`), Real-time Notifications (`F-26`, `F-27`).
 
 ---
 
