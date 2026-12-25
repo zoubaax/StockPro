@@ -1,4 +1,4 @@
-"""F-13: disposable deployment seeded with demo, receiving-demo and fefo-test.sql."""
+"""F-13 and F-14: disposable deployment seeded with demo, receiving-demo and fefo-test.sql."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -6,6 +6,7 @@ import runpy
 from threading import Barrier
 from time import monotonic, sleep
 from uuid import uuid4
+from urllib.request import Request
 
 from settings import DEFAULT_ENV, Settings
 
@@ -40,7 +41,19 @@ def run(settings):
         return sum(r["quantity"] for r in rows), sum(r["reserved"] for r in rows)
 
     first, second = order(), order()
+    note = f"{SHIP}/{first}/delivery-note.pdf"
+    labels = f"{SHIP}/{first}/labels.pdf"
+
+    def check_pdf(user, route):
+        request = Request(user.base + "/" + route, headers={"Accept": "application/pdf"})
+        with user.login.browser.client.open(request, timeout=25) as response:
+            assert response.headers.get_content_type() == "application/pdf"
+            assert response.headers["Content-Disposition"].startswith("attachment;")
+            assert response.headers["Cache-Control"] == "no-store"
+            assert response.read(5) == b"%PDF-"
+
     endpoint = f"{SHIP}/{first}/depart"
+    manager.call(note, expected=409)
     manager.call(endpoint, data, 409)
     wid = manager.call(WAVES, dict(warehouse=site, picker=worker, orders=[first, second]))
     wave = next(w for w in picker.call(WAVES)["items"] if w["id"] == wid)
@@ -55,9 +68,15 @@ def run(settings):
         if oid == first:
             assert result["state"] == "COLIS_BLOQUE"
             manager.call(endpoint, data, 409)
+            manager.call(labels, expected=409)
             parcel = result["parcels"][0]["id"]
             manager.call(f"{PACK}/{oid}/parcels/{parcel}/release", dict(justification="Test release"))
     before = balance()
+    client.call(note, expected=403)
+    picker.call(labels, expected=403)
+    check_pdf(manager, note)
+    check_pdf(manager, labels)
+    print("Packed-order PDF previews and access controls OK")
     client.call(SHIP + "/ready", expected=403)
     client.call(endpoint, data, 403)
     picker.call(endpoint, data, 403)
@@ -88,6 +107,11 @@ def run(settings):
     manager.call(f"{SHIP}/{second}/depart", dict(carrier="test freight", trackingNumber=code.lower()), 409)
     assert second in {r["orderId"] for r in manager.call(SHIP + "/ready")["items"]}
     manager.call(f"{SHIP}/{second}/depart", dict(data, carrier="Other carrier"))
+    check_pdf(manager, labels)
+    check_pdf(manager, note)
+    check_pdf(client, note)
+    client.call(labels, expected=403)
+    print("Shipment PDFs, client delivery note and restricted labels OK")
     assert balance() == before
     assert first not in {r["orderId"] for r in manager.call(SHIP + "/ready")["items"]}
     assert {first, second} == {r["orderId"] for r in client.call(SHIP + "?q=" + code.lower())["items"]}

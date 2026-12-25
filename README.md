@@ -165,6 +165,17 @@ Tracking shows the confirmed warehouse departure. It does not poll an external c
 
 Run `python3 infra/keycloak/check-shipping.py --disposable-env "$DEMO_TEST_ENV"` against an isolated demo deployment with `infra/keycloak/fefo-test.sql` loaded. The test creates and picks orders, checks packing holds, races two departures and verifies tracking visibility and stock balances.
 
+### Delivery notes and parcel labels (F-14)
+
+In **Shipments → Ready to ship**, the warehouse manager can download the delivery note and labels once every parcel has passed packing checks or been released. Before dispatch, the PDFs show the requested carrier and mark the departure as pending. Reprint from **Departures** for the actual carrier and tracking number. The delivery note also shows the confirmed departure in Casablanca time.
+
+- **Delivery note (PDF)** prints on A4 with the destination, order lines, unit totals and signature area. After departure the owning client can download it from **Shipments** or **Outbound orders**.
+- **Parcel labels (PDF)** contains one 100 × 150 mm page per parcel. Print at actual size. Each QR code contains `SP-<orderId>-<parcelId>`. It encodes no address or external link. Only managers of the relevant warehouse can download labels.
+
+The REST paths are `GET /api/v1/shipments/{order}/delivery-note.pdf` and `GET /api/v1/shipments/{order}/labels.pdf`. PDFBox and ZXing are packaged in the WAR. No new migration or storage directory is required. The server uses its installed fonts for scripts outside the embedded font’s coverage.
+
+The F-13 integration script above also exercises PDF permissions and response headers. Maven tests render sample documents under `backend/target/pdf-preview` and decode the QR codes at 203 dpi.
+
 ### Verify authorization
 
 Use Python 3.10 or newer. Run `python3 -m unittest discover -s infra/keycloak` for offline checks. Run `python3 infra/keycloak/check-login.py` with WildFly deployed. The script reads the generated root `.env` or an alternate `--env-file` with simple KEY=value entries. Process environment variables take precedence. It exercises the browser authorization code flow for every role, checks role and ownership decisions, and confirms logout. No password grant is enabled.

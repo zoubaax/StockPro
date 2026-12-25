@@ -68,7 +68,8 @@ StockPro/
 - [x] Parcel checks, manager release with justification and JMS client alerts (`F-12`, `RM-02`).
 - [ ] Import the instructor-provided hazard compatibility data when available. Unlisted mixed classes require review.
 - [x] Shipment departure, carrier and tracking number, warehouse history and client tracking (`F-13`).
-- [ ] Delivery notes and parcel labels in PDF (`F-14`), Admin (`F-33`–`F-35`).
+- [x] A4 delivery notes and 100 × 150 mm parcel labels in PDF, including per-parcel QR codes (`F-14`).
+- [ ] Admin (`F-33`–`F-35`).
 - [x] `@Stateful` EJB for multi-step outbound orders, CLIENT-scoped REST and React wizard (`F-07`).
 - [ ] `@Singleton @Startup` for reference caches & dashboard aggregation.
 - [x] `@Schedule` Timer EJB for `RM-01` (24h reservation expiry and 4h waiting-list offer expiry).
@@ -86,7 +87,7 @@ StockPro/
 - [ ] **JAX-RS (`/api/v1`):** OpenAPI/Swagger docs, DTOs only (no exposed JPA entities), `ExceptionMapper`.
 - [ ] **WebSocket:** authenticated notifications and alerts (F-26, RM-05).
 - [ ] **JMS (MDB + Producers):** publish domain events to topic, consume counts/anomalies from queue, configure DLQ.
-- [ ] **Reporting & Exports (`F-30`–`F-32`):** KPIs + PDF (delivery notes, labels) & Excel exports.
+- [ ] **Reporting & Exports (`F-30`–`F-32`):** KPIs, PDF reports and Excel exports.
 
 ---
 

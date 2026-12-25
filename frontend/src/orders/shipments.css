@@ -9,3 +9,6 @@
 .tracking-number {user-select:all; font-variant-numeric:tabular-nums}
 .tracking button {margin-left:10px; font-size:14px; color:#19624d; text-decoration:underline}
 .shipments .editor {overflow-wrap:anywhere}
+.shipping-documents {margin-top:16px; border-top:1px solid #dce7df; padding-top:12px}
+.shipping-documents button {padding:6px 0; color:#17664d}
+.shipping-documents [role=alert] {flex-basis:100%; margin:0}

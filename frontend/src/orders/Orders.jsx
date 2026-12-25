@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '../catalog/api'
 import { Pager, Status } from '../catalog/Controls'
 import OrderDetails from './OrderDetails'
-import { Tracking } from './Shipments'
+import { Tracking, ShippingDocuments } from './Shipments'
 import OrderWizard from './OrderWizard'
 import Reservation, { OrderStatus } from './Reservation'
 import './orders.css'
@@ -49,7 +49,10 @@ export default function Orders() {
         Parcel #{alert.parcelId} was released by a warehouse manager after a packing check on {new Date(alert.sentAt).toLocaleString()}.
       </p>)}
       <OrderDetails {...order} />
-      {order.shipment ? <Tracking shipment={order.shipment} /> : <Reservation order={order} changed={refresh} />}
+      {order.shipment ? <>
+        <Tracking shipment={order.shipment} />
+        <ShippingDocuments orderId={order.id} />
+      </> : <Reservation order={order} changed={refresh} />}
     </article>)}
     <Pager page={page} more={query.data?.more} change={setPage} />
   </section>

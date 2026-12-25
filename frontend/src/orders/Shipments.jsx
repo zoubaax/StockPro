@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { request, useQuery } from '../catalog/api'
+import { api, request, useQuery } from '../catalog/api'
 import { Field, Modal, Pager, SaveForm, Status } from '../catalog/Controls'
 import './shipments.css'
 
@@ -23,6 +23,41 @@ export function Tracking({ shipment }) {
     <div><small>Departed</small>
       <time dateTime={shipment.departedAt}>{new Date(shipment.departedAt).toLocaleString()}</time>
     </div>
+  </div>
+}
+
+export function ShippingDocuments({ orderId, labels = false }) {
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+  async function download(kind) {
+    setBusy(kind)
+    setError('')
+    try {
+      const response = await fetch(api + 'shipments/' + orderId + '/' + kind + '.pdf', {
+        headers: { Accept: 'application/pdf, application/json' }, cache: 'no-store', redirect: 'error',
+      })
+      if (response.status === 401) return window.location.reload()
+      if (!response.ok || !response.headers.get('Content-Type')?.startsWith('application/pdf')) {
+        const details = await response.json().catch(() => null)
+        throw new Error(details?.message || 'Document unavailable. Refresh the page and try again.')
+      }
+      const url = URL.createObjectURL(await response.blob())
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'stockpro-' + kind + '-' + orderId + '.pdf'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 30000)
+    } catch (e) { setError(e.message) }
+    finally { setBusy('') }
+  }
+  return <div className="buttons shipping-documents">
+    <button disabled={!!busy} onClick={() => download('delivery-note')}>
+      {busy === 'delivery-note' ? 'Generating…' : '↓ Delivery note (PDF)'}
+    </button>
+    {labels && <button disabled={!!busy} onClick={() => download('labels')}>
+      {busy === 'labels' ? 'Generating…' : '↓ Parcel labels (PDF)'}
+    </button>}
+    {error && <p role="alert">{error}</p>}
   </div>
 }
 
@@ -104,6 +139,7 @@ export default function Shipments({ role }) {
         {ready && <div><small>Requested carrier</small>{row.requestedCarrier}</div>}
       </div>
       {row.shipment && <Tracking shipment={row.shipment} />}
+      <ShippingDocuments orderId={row.orderId} labels={manager} />
     </article>)}
     <Pager page={page} more={query.data?.more} change={setPage} />
     {editing && <Modal title={'Dispatch order #' + editing.orderId} close={() => setEditing(null)}>

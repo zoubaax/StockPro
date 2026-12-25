@@ -72,6 +72,27 @@ public class ShippingService {
                 order.getTransporteur(), parcels, shipment == null ? null : Orders.Tracking.from(shipment));
     }
 
+    @RolesAllowed({"CHEF_ENTREPOT", "CLIENT"})
+    public ShippingPdf.Manifest document(long id, boolean labels) {
+        var user = access.current();
+        var order = em.find(CommandeSortie.class, id);
+        if (order == null) throw new AccessDenied();
+        boolean shipped = order.getStatut() == CommandeSortie.Statut.EXPEDIEE;
+        if (user.roles().contains("CHEF_ENTREPOT")) {
+            if (!user.warehouseIds().contains(order.getEntrepot().getId())) throw new AccessDenied();
+        } else if (labels || !shipped || !order.getClient().getId().equals(user.clientId())) {
+            throw new AccessDenied();
+        }
+        if (!shipped && order.getStatut() != COLISEE) {
+            throw new CatalogException(409, "Finish the packing checks before printing.");
+        }
+        var delivery = view(order, shipped ? em.find(Expedition.class, id) : null);
+        if (delivery.parcels().isEmpty()) throw new CatalogException(409, "No parcels to print.");
+        var items = order.getLignes().stream().map(l -> new ShippingPdf.Item(
+                l.getReference(), l.getDesignation(), l.getQuantite())).toList();
+        return new ShippingPdf.Manifest(delivery, order.getClient().getRaisonSociale(), items);
+    }
+
     public Delivery depart(long id, @NotNull @Valid Departure input) {
         var user = access.current();
         var order = em.find(CommandeSortie.class, id, LockModeType.PESSIMISTIC_WRITE);
