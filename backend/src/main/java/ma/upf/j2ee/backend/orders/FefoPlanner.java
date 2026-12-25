@@ -13,7 +13,7 @@ final class FefoPlanner {
     private static final Comparator<Stock> PRIORITY = Comparator
             .comparing((Stock s) -> s.getLot().getDluo(), Comparator.nullsLast(Comparator.naturalOrder()))
             .thenComparing(s -> s.getLot().getId())
-            .thenComparing(Stock::getId);
+            .thenComparing(s -> s.getEmplacement().getId());
 
     static List<Allocation> plan(List<LigneCommande> lines, List<Stock> candidates, LocalDate today) {
         var byArticle = new HashMap<Long, List<Stock>>();
@@ -43,7 +43,9 @@ final class FefoPlanner {
 
     static boolean eligible(Stock stock, LocalDate today) {
         var lot = stock.getLot();
-        return !stock.getEmplacement().isBloque() && lot.getArticle().getArchiveLe() == null
+        var location = stock.getEmplacement();
+        return !location.isBloque() && location.getTypeEmplacement() != TypeEmplacement.SOUS_DOUANE
+                && lot.getArticle().getArchiveLe() == null
                 && (lot.getDluo() == null || !lot.getDluo().isBefore(today));
     }
 }

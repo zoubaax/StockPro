@@ -33,7 +33,6 @@ public class OrderResource {
         reservations.cancel(id);
     }
 
-
     @GET
     public Page<Summary> list(@QueryParam("page") int page) {
         return orders.list(page);

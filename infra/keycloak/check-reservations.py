@@ -38,7 +38,7 @@ def run(settings):
     def post(order, action, status=204):
         client.call(f"{ORDERS}/{order}/{action}", method="POST", expected=status)
 
-    assert stock() == (69, 0)
+    assert stock() == (89, 0)
     first = create(5)
     for account in settings.accounts:
         if account.role != "CLIENT":
@@ -49,17 +49,17 @@ def run(settings):
     post(0, "reserve", 403)
     post(create(1, extra=True), "reserve", 409)
     post(create(10), "reserve", 409)
-    assert stock() == (69, 0)
+    assert stock() == (89, 0)
     post(first, "reserve")
     post(first, "reserve", 409)
     held = read(first)
     assert [(a["lot"], a["quantity"]) for a in held["allocations"]] == [("FIRST", 3), ("LATER", 2)]
     until = datetime.fromisoformat(held["expiresAt"].replace("Z", "+00:00"))
     assert abs(until - datetime.now(timezone.utc) - timedelta(hours=24)) < timedelta(seconds=30)
-    assert stock() == (69, 5)
+    assert stock() == (89, 5)
     post(first, "cancel")
     post(first, "cancel", 409)
-    assert stock() == (69, 0)
+    assert stock() == (89, 0)
     print("Roles, shortages, FEFO split, 24h deadline and release OK")
 
     left, right = create(9), create(9)
@@ -77,7 +77,7 @@ def run(settings):
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(compete, (client, peer), (left, right)))
-    assert sum(results) == 1 and stock() == (69, 9)
+    assert sum(results) == 1 and stock() == (89, 9)
     winner = left if results[0] else right
     assert [a["lot"] for a in read(winner)["allocations"]] == ["FIRST", "LATER", "UNDATED"]
     post(winner, "cancel")
@@ -85,7 +85,7 @@ def run(settings):
     post(last, "reserve")
     post(last, "validate")
     post(last, "cancel", 409)
-    assert read(last)["status"] == "VALIDEE" and stock() == (69, 1)
+    assert read(last)["status"] == "VALIDEE" and stock() == (89, 1)
     client.login.sign_out()
     peer.login.sign_out()
     print("Concurrent last stock, undated lots, validation and unchanged physical balances OK")

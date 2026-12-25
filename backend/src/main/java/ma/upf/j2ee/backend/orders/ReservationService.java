@@ -32,18 +32,20 @@ public class ReservationService {
                 """, Article.class).setParameter("ids", ids).setParameter("client", order.getClient().getId())
                 .setLockMode(LockModeType.PESSIMISTIC_READ).getResultList();
         if (articles.size() != ids.size()) throw new AccessDenied();
-        List<Stock> candidates = em.createNativeQuery("""
-                select s.* from stock s
+        List<Long> locked = em.createNativeQuery("""
+                select s.id from stock s
                 join lot l on l.id = s.lot_id
                 join emplacement e on e.id = s.emplacement_id
                 join allee a on a.id = e.allee_id
                 join zone z on z.id = a.zone_id
                 where l.article_id in (:ids) and z.entrepot_id = :warehouse
-                  and s.quantite > s.reservee and not e.bloque
+                  and s.quantite > s.reservee and not e.bloque and e.type_emplacement <> 'SOUS_DOUANE'
+                  and (l.dluo is null or l.dluo >= :today)
                 order by s.id for update of s for share of e
-                """, Stock.class).setParameter("ids", ids).setParameter("warehouse", order.getEntrepot().getId())
+                """, Long.class).setParameter("today", LocalDate.now())
+                .setParameter("ids", ids).setParameter("warehouse", order.getEntrepot().getId())
                 .getResultList();
-        var plan = FefoPlanner.plan(lines, candidates, LocalDate.now());
+        var plan = FefoPlanner.plan(lines, loadStock(locked), LocalDate.now());
         for (var part : plan) em.persist(new Reservation(part.line(), part.stock(), part.units()));
         order.reserver(Instant.now());
     }
@@ -51,11 +53,14 @@ public class ReservationService {
     public void validate(long id) {
         var order = owned(id);
         if (order.getStatut() != RESERVEE) throw changed();
+        List<Long> locked = em.createNativeQuery("""
+                select s.id from reservation r join ligne_commande lc on lc.id = r.ligne_id
+                join stock s on s.id = r.stock_id join lot l on l.id = s.lot_id
+                join emplacement e on e.id = s.emplacement_id
+                where lc.commande_id = :order order by s.id for share of l, e
+                """, Long.class).setParameter("order", id).getResultList();
         var today = LocalDate.now();
-        var holds = em.createQuery("""
-                select r from Reservation r where r.ligne.commande = :order
-                """, Reservation.class).setParameter("order", order).getResultList();
-        if (holds.isEmpty() || holds.stream().anyMatch(r -> !FefoPlanner.eligible(r.getStock(), today))) {
+        if (locked.isEmpty() || loadStock(locked).stream().anyMatch(s -> !FefoPlanner.eligible(s, today))) {
             throw new CatalogException(409, "Reserved stock is no longer eligible. Cancel and place a new order.");
         }
         var now = Instant.now();
@@ -69,6 +74,15 @@ public class ReservationService {
         var order = owned(id);
         if (order.getStatut() != RESERVEE) throw changed();
         releases.release(order);
+    }
+
+    private List<Stock> loadStock(List<Long> ids) {
+        if (ids.isEmpty()) return List.of();
+        var graph = em.createEntityGraph(Stock.class);
+        graph.addAttributeNodes("emplacement");
+        graph.addSubgraph("lot").addAttributeNodes("article");
+        return em.createQuery("select s from Stock s where s.id in :ids", Stock.class)
+                .setParameter("ids", ids).setHint("jakarta.persistence.fetchgraph", graph).getResultList();
     }
 
     private CommandeSortie owned(long id) {

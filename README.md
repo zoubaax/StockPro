@@ -15,7 +15,7 @@ infra/keycloak/init-demo.sh
 (cd backend && ./mvnw clean verify)
 ```
 
-The second script starts PostgreSQL at 127.0.0.1:5433 and Keycloak at localhost:8180, initializes V1 and V2 if missing, applies the V3 history view, V4 receiving schema and V5 outbound orders schema, and links seven demo users to their Keycloak subjects. Run it only on the local demonstration database. The local volumes persist after Compose stops. A repeat run keeps existing accounts and assignments. The scripts are for bootstrapping the demo, not general schema upgrades.
+The second script starts PostgreSQL at 127.0.0.1:5433 and Keycloak at localhost:8180, initializes V1 and V2 if missing, applies the V3 history view, V4 receiving schema, V5 outbound orders and V6 reservations, and links seven demo users to their Keycloak subjects. Run it only on the local demonstration database. The local volumes persist after Compose stops. A repeat run keeps existing accounts and assignments. The scripts are for bootstrapping the demo, not general schema upgrades.
 
 Maven runs the React production build and packages the frontend and REST API together in `backend/target/stockpro.war`. The JDBC driver is staged under `backend/target/drivers`. Integration tests start a disposable PostgreSQL 16 container with independent credentials and a random port. Use `./mvnw test` inside backend for unit tests only.
 
@@ -94,11 +94,22 @@ The write test `python3 infra/keycloak/check-receptions.py --disposable-env "$DE
 
 Sign in as `client` and select **Outbound orders → + New order**. Confirm your organization, choose a fulfillment warehouse, select active articles and enter quantities. Enter the delivery address and carrier name, then check the summary before submitting. For the optional example above, use Depot A and DEMO-IN.
 
-Only CLIENT accounts can use `/api/v1/orders`. The server derives ownership from the signed-in profile. A session-scoped stateful EJB holds one draft per session. Reviewing a new selection invalidates older review tokens. Cancel discards the draft. Submitted orders appear in the client's history and dashboard count. Status starts at **Awaiting reservation**. F-08 will reserve stock and F-09 will handle shortages.
+Only CLIENT accounts can use `/api/v1/orders`. The server derives ownership from the signed-in profile. A session-scoped stateful EJB holds one draft per session. Reviewing a new selection invalidates older review tokens. Cancel discards the draft. Submitted orders appear in the client's history and dashboard count. Status starts at **Awaiting reservation**. Use **Reserve stock** to request a hold.
 
 RM-06 blocks orders when more than two invoices are unpaid. The local `solde_client` table must be populated for each client. Demo accounts start with zero unpaid invoices. Billing synchronization is pending.
 
 Run `python3 infra/keycloak/check-orders.py --disposable-env "$DEMO_TEST_ENV"` against an isolated deployment initialized with both demo clients. It creates articles and an order and tests role access, mixed ownership, session isolation, cancellation and duplicate submission.
+
+### FEFO reservations (F-08)
+
+1. Confirm a receipt (F-06) so the client has available stock at the fulfillment warehouse.
+2. As `client`, open **Outbound orders** and choose **Reserve stock** on a submitted order. The server selects the lots. It either holds every line or returns a shortage with no change to balances.
+3. Review the lot quantities and deadline. **Validate order** retains stock for picking. **Cancel order** releases the hold. Unvalidated orders expire after 24 hours. A scheduled EJB checks overdue holds every minute.
+4. Check **Articles** for on-hand, reserved and available quantities. Reservation does not reduce physical stock.
+
+Only the owning CLIENT may POST to `/api/v1/orders/{id}/reserve`, `/validate` or `/cancel`. Actions use the existing session and mutation header. Stale actions and shortages return HTTP 409. Retry after a receipt if stock is short. Automatic waiting-list offers are part of F-09.
+
+For a fresh isolated test deployment, load `infra/keycloak/fefo-test.sql` after demo initialization, then run `python3 infra/keycloak/check-reservations.py --disposable-env "$DEMO_TEST_ENV"`. This writes test stock and orders. It covers role restrictions, concurrent reservations, expiry ordering, customs and blocked locations, remote stock, shortages and cancellation.
 
 ### Verify authorization
 

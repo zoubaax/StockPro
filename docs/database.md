@@ -1,6 +1,6 @@
 # StockPro database design
 
-The first migration covers the warehouse foundation of F-01 through F-05. V2 adds the user and permanent warehouse assignments. [V3](../backend/src/main/resources/db/migration/V3__article_history.sql) combines movement history with a local projection of inventory counts and anomalies. The inventory service will populate the projection by event ID. Stock reservation, temporary delegations and audit events remain planned. Section 10 excludes F-28 and F-29 for this three-person project.
+The first migration covers the warehouse foundation of F-01 through F-05. V2 adds the user and permanent warehouse assignments. [V3](../backend/src/main/resources/db/migration/V3__article_history.sql) combines movement history with a local projection of inventory counts and anomalies. The inventory service will populate the projection by event ID. Waiting lists, temporary delegations and audit events remain planned. Section 10 excludes F-28 and F-29 for this three-person project.
 
 ## Warehouse and ownership · V1
 
@@ -73,11 +73,17 @@ For a four-unit order before either expiry, take three units from L1 at 01 and o
 - **History** records confirmed inbound, outbound and transfer events. The source is required for outbound, the destination for inbound, and both must differ for transfers. Post corrections as new movements. Persist balances and movements together in one JTA transaction. Inventory anomalies come from the inventory service.
 - **Documents** store metadata and a generated storage key. The upload service must inspect actual bytes, enforce the size limit and keep files outside the web root. Add delivery and dispute document associations with their modules.
 
-## Receiving (V4), outbound orders (V5) and planned fulfillment
+## Receiving (V4), outbound orders (V5) and reservations (V6)
 
 [V4](../backend/src/main/resources/db/migration/V4__receptions.sql) links expected lots to a client and warehouse. The operator must have receiving duties at that warehouse. Preview does not reserve capacity. Confirmation locks the receipt and rechecks ownership, contract limits, weight and volume before updating stock and writing one inbound movement per line and location in the same transaction. A fully rejected delivery closes without a movement. Dock appointments are planned.
 
 [V5](../backend/src/main/resources/db/migration/V5__outbound_orders.sql) stores one fulfillment warehouse, client and submitting user per order. A unique review UUID prevents duplicate insertion. Each line links to a distinct active article belonging to the client and snapshots its reference and designation. The order embeds the delivery address and carrier name. The service checks the local unpaid invoice count at selection and locks it for the submission transaction. Missing billing status blocks creation. The initial status is `EN_ATTENTE_RESERVATION` and no stock changes occur in F-07.
+
+[V6](../backend/src/main/resources/db/migration/V6__reservations.sql) links each order line to its allocated stock rows. The client requests a whole-order hold. The service locks the owned order, articles and eligible stock in a consistent ID order before applying FEFO. It skips expired, blocked and SOUS_DOUANE stock. A DLUO equal to today's date remains eligible. Shortages leave the order pending. The reservation rows remain as history after release.
+
+- `RESERVEE` holds all lines for 24 hours from reservation.
+- `VALIDEE` retains the allocation for picking. Validation rechecks eligibility and the deadline.
+- `ANNULEE` releases each allocation once on cancellation or timeout. The timer processes up to 200 overdue orders per minute in separate transactions. It locks and rechecks each order before releasing it. Waiting-list reassignment is pending F-09.
 
 ```mermaid
 erDiagram
@@ -164,12 +170,12 @@ Each service owns its storage. Exchange IDs and events through APIs and messagin
 
 ## Reproduce the schema check
 
-Run `cd backend && ./mvnw verify` with Docker running. DomainIT loads [V1](../backend/src/main/resources/db/migration/V1__warehouse_core.sql) and [V2](../backend/src/main/resources/db/migration/V2__warehouse_assignments.sql) plus V3, V4 and V5 into disposable PostgreSQL 16, validates the mappings and tests competing reservations. The application does not yet run migrations automatically.
+Run `cd backend && ./mvnw verify` with Docker running. DomainIT loads [V1](../backend/src/main/resources/db/migration/V1__warehouse_core.sql) and [V2](../backend/src/main/resources/db/migration/V2__warehouse_assignments.sql) plus V3 through V6 into disposable PostgreSQL 16, validates the mappings and tests competing reservations. The application does not yet run migrations automatically.
 
 To initialize a **fresh** local core database once, run from the repository root after starting Compose.
 
 ```sh
-cat backend/src/main/resources/db/migration/V{1,2,3,4,5}__*.sql | docker compose exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -'
+cat backend/src/main/resources/db/migration/V{1,2,3,4,5,6}__*.sql | docker compose exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -'
 ```
 
 Apply only missing migrations in version order on existing databases.

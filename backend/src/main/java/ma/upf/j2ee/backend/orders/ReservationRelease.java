@@ -5,7 +5,6 @@ import jakarta.persistence.*;
 import ma.upf.j2ee.backend.domain.*;
 import java.time.Instant;
 
-
 @Dependent
 class ReservationRelease {
     @PersistenceContext private EntityManager em;
