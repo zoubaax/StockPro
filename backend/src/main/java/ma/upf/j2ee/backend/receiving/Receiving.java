@@ -30,6 +30,16 @@ public final class Receiving {
     public record Line(long id, String article, String lot, LocalDate expiry, TypeEmplacement storage,
                        int expected, Integer received, Integer rejected, String reason) {}
 
+    public record Booking(@NotNull @PositiveOrZero Long version,
+                          @NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{1,24}") String dock,
+                          @NotNull LocalDate day, @NotBlank String from, @NotBlank String to,
+                          @NotBlank @Size(max = 120) String carrier,
+                          @NotBlank @Email @Size(max = 254) String email) {}
+
+    public record Appointment(String dock, String from, String to, String carrier, String email,
+                              Instant reminderAt, Instant sentAt, Instant startsAt) {}
+
     public record Receipt(long id, String reference, String warehouse, String client, Long operatorId,
-                          LocalDate due, Instant completedAt, List<Line> lines, List<Placement> placements) {}
+                          LocalDate due, Instant completedAt, long version, Appointment slot,
+                          List<Line> lines, List<Placement> placements) {}
 }

@@ -15,7 +15,7 @@ infra/keycloak/init-demo.sh
 (cd backend && ./mvnw clean verify)
 ```
 
-The second script starts PostgreSQL at 127.0.0.1:5433 and Keycloak at localhost:8180, initializes V1 and V2 if missing, applies the V3 history view, V4 receiving schema, V5 outbound orders, V6 reservations and V7 waitlist, and links seven demo users to their Keycloak subjects. Run it only on the local demonstration database. The local volumes persist after Compose stops. A repeat run keeps existing accounts and assignments. The scripts are for bootstrapping the demo, not general schema upgrades.
+The second script starts PostgreSQL at 127.0.0.1:5433 and Keycloak at localhost:8180, initializes V1 and V2 if missing, applies the V3 history view, V4 receiving schema, V5 outbound orders, V6 reservations, V7 waitlist and V8 dock schedule, and links seven demo users to their Keycloak subjects. Run it only on the local demonstration database. The local volumes persist after Compose stops. A repeat run keeps existing accounts and assignments. The scripts are for bootstrapping the demo, not general schema upgrades.
 
 Maven runs the React production build and packages the frontend and REST API together in `backend/target/stockpro.war`. The JDBC driver is staged under `backend/target/drivers`. Integration tests start a disposable PostgreSQL 16 container with independent credentials and a random port. Use `./mvnw test` inside backend for unit tests only.
 
@@ -118,6 +118,18 @@ In **Outbound orders**, choose **Reserve stock**. If stock is short, choose **Jo
 After a receipt, cancellation or expiry, a JMS consumer offers eligible stock to waiting orders in queue order for each client, warehouse and article. Refresh **Outbound orders** to see the assigned FEFO lots and deadline. Validate within **4 hours** or the timer cancels the order and passes the stock to the next eligible order. Direct reservations still last 24 hours.
 
 For a fresh isolated test deployment, load `infra/keycloak/fefo-test.sql` after demo initialization, then run `python3 infra/keycloak/check-reservations.py --disposable-env "$DEMO_TEST_ENV"`. This writes test stock and orders. It covers role restrictions, concurrent reservations, expiry ordering, customs and blocked locations, remote stock, shortages and cancellation.
+
+### Dock schedule and carrier reminders (F-10)
+
+Apply `backend/src/main/resources/db/migration/V8__dock_schedule.sql` to an existing database before deploying. Start the local SMTP capture service with `docker compose up -d mailhog`. New demo setups include both steps.
+
+In **Receptions → Expected**, select **Book dock** on an open arrival notice. Enter a dock code, date, start and end times (Africa/Casablanca), carrier and email. Booking a different date updates the expected date. Open **Dock schedule** to view the selected day in chronological order. Edit or remove a booking before inspection. Removing a booking keeps the arrival notice and its last expected date.
+
+Admins can schedule any warehouse. Warehouse managers can edit assigned warehouses. Operators see their assigned receipts without carrier email. Concurrent bookings on the same dock cannot overlap. Back-to-back appointments are allowed.
+
+The timer runs every minute. It sends a reminder during the hour before arrival and retries failed SMTP submissions until the appointment starts. Changed bookings reset the reminder. Completed and unscheduled arrivals are skipped. For a local test, choose a start 5–10 minutes from now and check [MailHog](http://localhost:8025). MailHog captures the email locally. It does not deliver to external addresses. WildFly defaults to `STOCKPRO_SMTP_HOST=127.0.0.1` and `STOCKPRO_SMTP_PORT=1025`.
+
+Run `python3 infra/keycloak/check-docks.py --disposable-env "$DEMO_TEST_ENV"` against a disposable demo deployment to test access, conflicts, scheduling and cancellation.
 
 ### Verify authorization
 

@@ -27,6 +27,8 @@ public class Reception extends EntiteVersionnee {
     private Instant controleLe;
     @Column(name = "controle_par")
     private String controlePar;
+    @Embedded
+    private DockSlot slot;
 
     @OneToMany(mappedBy = "reception", cascade = CascadeType.PERSIST)
     @OrderBy("id")
@@ -58,6 +60,14 @@ public class Reception extends EntiteVersionnee {
         }
         controlePar = auteur;
         controleLe = Instant.now();
+    }
+
+    public DockSlot getSlot() { return slot; }
+
+    public void schedule(DockSlot slot) {
+        if (controleLe != null) throw new IllegalStateException();
+        this.slot = slot;
+        if (slot != null) arriveePrevue = slot.day();
     }
 
     public String getReference() { return reference; }

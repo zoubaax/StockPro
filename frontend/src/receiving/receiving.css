@@ -16,3 +16,10 @@
 @media(max-width:520px) {
   .receiving fieldset {grid-template-columns:1fr}
 }
+.dock-summary {display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; padding:14px 16px; background:#edf5ef; color:#174e40; border-radius:10px; margin-bottom:12px; overflow-wrap:anywhere}
+.dock-summary strong {font-size:17px}
+.dock-summary small {flex-basis:100%}
+.dock-day {display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:18px}
+.dock-day input {width:auto; border:1px solid #c9d9d0; border-radius:8px; padding:9px; font:inherit}
+.receiving .dock-actions {margin-top:16px; flex-wrap:wrap}
+.dock-actions .action {margin-top:0}

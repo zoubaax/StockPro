@@ -185,3 +185,9 @@ Apply only missing migrations in version order on existing databases.
 [V7](../backend/src/main/resources/db/migration/V7__waitlist.sql) adds `attente_le` and a partial FIFO index. `EN_LISTE_ATTENTE` orders hold no stock. Their lines define the articles on which they take priority, scoped to the same client and warehouse. Ties use the order id. A blocked basket keeps priority on its articles while unrelated orders can proceed.
 
 Direct reservations and promotions serialize on the client row. A receipt or release publishes a JMS event in its transaction. The consumer rechecks the queue under lock and allocates whole baskets using FEFO. A promoted order retains `attente_le`, enters `RESERVEE` and expires after four hours. Replayed events skip orders already served.
+
+### Dock schedule (F-10)
+
+[V8](../backend/src/main/resources/db/migration/V8__dock_schedule.sql) adds an optional booking to each reception. Dock codes are normalized to uppercase within a warehouse. Booking times are stored as instants and displayed in Africa/Casablanca. The warehouse row serializes new bookings and edits. Two open appointments conflict if they share a dock and each starts before the other ends.
+
+A reminder worker locks the receipt and rechecks its slot, completion and send status before SMTP submission. It writes `rappel_envoye` on success. SMTP is outside the database transaction, so a failure after SMTP acceptance but before commit can cause a duplicate on retry.

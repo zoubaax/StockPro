@@ -63,11 +63,12 @@ StockPro/
 - [x] Receiving notices, inspection, putaway and transactional stock updates with role-scoped REST and React screens (`F-06`).
 - [x] FEFO allocation, concurrent order protection, validation, cancellation and 24-hour expiry with client dashboard (`F-08`).
 - [x] Waiting list with FIFO priority per article, JMS reassignment after receiving or release, and 4-hour offers (`F-09`).
-- [ ] `@Stateless` services for scheduling (`F-10`), Picking/Shipping (`F-11`–`F-14`), Admin (`F-33`–`F-35`).
+- [x] Dock appointments, conflict checks, daily schedule and carrier reminders (`F-10`).
+- [ ] `@Stateless` services for Picking/Shipping (`F-11`–`F-14`), Admin (`F-33`–`F-35`).
 - [x] `@Stateful` EJB for multi-step outbound orders, CLIENT-scoped REST and React wizard (`F-07`).
 - [ ] `@Singleton @Startup` for reference caches & dashboard aggregation.
 - [x] `@Schedule` Timer EJB for `RM-01` (24h reservation expiry and 4h waiting-list offer expiry).
-- [ ] Carrier reminders (`F-10`).
+- [x] Carrier reminders via EJB timer and Jakarta Mail with MailHog (`F-10`).
 - [ ] `@Asynchronous` methods + explicit JTA transactions (`REQUIRED`, `REQUIRES_NEW`).
 - [ ] `@AroundInvoke` audit interceptor for `RM-08` (append-only audit log: user, action, entity, timestamp, IP).
 - [ ] Enforce `RM-02` (5% weight variance / dangerous goods), `RM-06` (capacity, max 2 waves/picker, client contract & unpaid invoices), `RM-07` (concurrent picking/reservation locking).

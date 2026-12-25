@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/../.."
-docker compose up -d --wait postgres keycloak
+docker compose up -d --wait postgres keycloak mailhog
 {
     echo "SELECT to_regclass('public.client') IS NULL AS need_core, to_regclass('public.utilisateur') IS NULL AS need_users \\gset"
     echo '\if :need_core'
@@ -15,5 +15,6 @@ docker compose up -d --wait postgres keycloak
     cat backend/src/main/resources/db/migration/V5__outbound_orders.sql
     cat backend/src/main/resources/db/migration/V6__reservations.sql
     cat backend/src/main/resources/db/migration/V7__waitlist.sql
+    cat backend/src/main/resources/db/migration/V8__dock_schedule.sql
     cat infra/keycloak/demo.sql infra/keycloak/receiving-demo.sql
 } | docker compose exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -'

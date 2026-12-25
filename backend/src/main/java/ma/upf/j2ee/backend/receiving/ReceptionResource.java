@@ -12,10 +12,31 @@ import static ma.upf.j2ee.backend.receiving.Receiving.*;
 public class ReceptionResource {
     @EJB
     private ReceptionService service;
+    @EJB private DockService docks;
 
     @GET
     public Catalog.Page<Receipt> list(@QueryParam("completed") boolean completed, @QueryParam("page") int page) {
-        return service.list(completed, page);
+        return service.list(completed, page, null);
+    }
+
+    @GET @Path("schedule")
+    public Catalog.Page<Receipt> schedule(@QueryParam("day") String day, @QueryParam("page") int page) {
+        try {
+            if (day != null) return service.list(false, page, java.time.LocalDate.parse(day));
+        } catch (java.time.format.DateTimeParseException invalid) {
+            throw new BadRequestException();
+        }
+        throw new BadRequestException();
+    }
+
+    @PUT @Path("{id}/dock")
+    public void book(@PathParam("id") long id, Booking input) {
+        docks.book(id, input);
+    }
+
+    @DELETE @Path("{id}/dock")
+    public void clear(@PathParam("id") long id, @QueryParam("version") Long version) {
+        docks.clear(id, version);
     }
 
     @GET @Path("operators")

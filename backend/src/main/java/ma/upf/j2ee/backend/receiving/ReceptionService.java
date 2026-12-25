@@ -81,7 +81,7 @@ public class ReceptionService {
                 """).setParameter("warehouse", warehouse).setParameter("operator", operator).getResultList().isEmpty();
     }
 
-    public Catalog.Page<Receipt> list(boolean completed, int page) {
+    public Catalog.Page<Receipt> list(boolean completed, int page, LocalDate day) {
         if (page < 0 || page > 1_000_000) throw new CatalogException(400, "Invalid page.");
         var user = access.current();
         boolean admin = user.roles().contains("ADMIN");
@@ -104,10 +104,16 @@ public class ReceptionService {
                 where.add(cb.equal(r.get("operateur").get("id"), user.id()));
             }
         }
-        query.select(r).where(where.toArray(Predicate[]::new))
-                .orderBy(cb.desc(r.get("id")));
+        if (day != null) {
+            where.add(cb.equal(r.get("arriveePrevue"), day));
+            where.add(r.get("slot").get("start").isNotNull());
+            query.orderBy(cb.asc(r.get("slot").get("start")), cb.asc(r.get("id")));
+        } else {
+            query.orderBy(cb.desc(r.get("id")));
+        }
+        query.select(r).where(where.toArray(Predicate[]::new));
         var rows = em.createQuery(query).setFirstResult(page * 15).setMaxResults(16).getResultList();
-        return new Catalog.Page<>(rows.stream().limit(15).map(this::view).toList(), rows.size() > 15);
+        return new Catalog.Page<>(rows.stream().limit(15).map(row -> view(row, admin || manager)).toList(), rows.size() > 15);
     }
 
     @RolesAllowed({"CHEF_ENTREPOT", "PREPARATEUR"})
@@ -137,7 +143,7 @@ public class ReceptionService {
         receipt.terminer(actor());
         if (!verified.isEmpty()) available.publish(receipt.getClient().getId(), receipt.getEntrepot().getId());
         em.flush();
-        return view(receipt);
+        return view(receipt, context.isCallerInRole("CHEF_ENTREPOT"));
     }
 
     private Reception pending(long id, LockModeType lock) {
@@ -188,14 +194,18 @@ public class ReceptionService {
         return demands;
     }
 
-    private Receipt view(Reception receipt) {
+    private Receipt view(Reception receipt, boolean showContact) {
+        var slot = receipt.getSlot();
+        var appointment = slot == null ? null : new Appointment(slot.dock(), slot.from().toString(),
+                slot.to().toString(), slot.carrier(), showContact ? slot.email() : null,
+                slot.start().minus(DockSlot.LEAD), slot.sent(), slot.start());
         var lines = receipt.getLignes().stream().map(l -> new Line(l.getId(), l.getLot().getArticle().getReference(),
                 l.getLot().getNumero(), l.getLot().getDluo(), l.getStockage(), l.getAttendue(),
                 l.getRecue(), l.getRefusee(), l.getMotif())).toList();
         var operator = receipt.getOperateur();
         return new Receipt(receipt.getId(), receipt.getReference(), receipt.getEntrepot().getNom(),
                 receipt.getClient().getRaisonSociale(), operator == null ? null : operator.getId(),
-                receipt.getArriveePrevue(), receipt.getControleLe(), lines,
+                receipt.getArriveePrevue(), receipt.getControleLe(), receipt.getVersion(), appointment, lines,
                 receipt.getControleLe() == null ? List.of() : movements(receipt));
     }
 
