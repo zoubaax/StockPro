@@ -1,0 +1,18 @@
+.receiving .buttons [aria-pressed] {padding:10px 15px; border-radius:9px}
+.receiving .buttons [aria-pressed=true] {background:#d9ebe0; color:#103b33}
+.receiving .receipt {margin-bottom:16px}
+.receipt .heading {margin-bottom:18px; overflow-wrap:anywhere}
+.receipt .action {margin-top:18px}
+.receiving .editor fieldset,.receiving .wide,.lot-picker {grid-column:1/-1}
+.receiving fieldset {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; min-width:0; border:1px solid #d4dfd8; border-radius:12px; padding:16px; margin:0}
+.receiving legend {font-weight:650; padding:0 6px; overflow-wrap:anywhere}
+.receiving fieldset button {text-align:left; color:#9a4226}
+.lot-picker {max-height:245px; overflow:auto; padding:4px}
+.lot-choice {display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #e1eae5; padding:10px 0; gap:12px; font-size:14px}
+.lot-choice span {overflow-wrap:anywhere}
+.lot-choice button {flex:none; font-weight:650; color:#19624d}
+.receiving .proposal {background:#e3efe6; border-radius:12px; padding:16px; margin:0 0 16px; max-width:none; overflow-wrap:anywhere}
+.proposal small {margin-top:10px}
+@media(max-width:520px) {
+  .receiving fieldset {grid-template-columns:1fr}
+}

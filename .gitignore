@@ -69,3 +69,6 @@ lerna-debug.log*
 # ==========================================
 .DS_Store
 Thumbs.db
+
+# Python integration checks
+__pycache__/

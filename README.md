@@ -1,28 +1,118 @@
 # StockPro
 
-Warehouse management project for a three-person team. This first setup runs the Jakarta EE core on WildFly in IntelliJ. Compose currently starts only the core database.
+Warehouse management project for a three-person team. This first setup runs the Jakarta EE core on WildFly in IntelliJ. Compose runs PostgreSQL and Keycloak locally.
 
 ## Local development
 
-Use JDK 21, Docker Compose and WildFly 31+ with the full profile. Run commands from the repository root.
+Use JDK 21, Node.js 22.12+ with npm, Docker Compose and WildFly 31+ with the full profile.
 
-1. On a fresh clone, copy `.env.example` to `.env` and replace the password placeholder with a unique local password. Keep an existing `.env` intact. The database initializes credentials only on first volume creation.
-2. Run `docker compose up -d --wait postgres`. The database is `stockpro_core` on `127.0.0.1:5433`. Data persists across `docker compose down`.
-3. Run `(cd backend && ./mvnw verify)`. Maven builds `target/stockpro.war` and stages the JDBC driver under `target/drivers`. Integration tests start a disposable PostgreSQL 16 container with independent credentials and a random port. Use `./mvnw test` inside backend for unit tests only.
+Run these commands from the project root. On a new checkout the first script creates the ignored `.env` file. It preserves existing passwords and adds missing local secrets.
+
+```sh
+infra/keycloak/init-env.sh
+infra/keycloak/init-demo.sh
+(cd frontend && npm ci)
+(cd backend && ./mvnw clean verify)
+```
+
+The second script starts PostgreSQL at 127.0.0.1:5433 and Keycloak at localhost:8180, initializes V1 and V2 if missing, applies the V3 history view, V4 receiving schema and V5 outbound orders schema, and links seven demo users to their Keycloak subjects. Run it only on the local demonstration database. The local volumes persist after Compose stops. A repeat run keeps existing accounts and assignments. The scripts are for bootstrapping the demo, not general schema upgrades.
+
+Maven runs the React production build and packages the frontend and REST API together in `backend/target/stockpro.war`. The JDBC driver is staged under `backend/target/drivers`. Integration tests start a disposable PostgreSQL 16 container with independent credentials and a random port. Use `./mvnw test` inside backend for unit tests only.
 
 ## WildFly in IntelliJ
 
 1. Import `backend/pom.xml` as Maven with JDK 21. Create a local WildFly run configuration using `standalone-full.xml`. Prefer a dedicated server configuration for this project.
-2. Set the server environment variables from the root `.env` file in the run configuration. Compose reads that file automatically. WildFly needs the same three values at each startup.
+2. Set the server environment variables from the root `.env` file in the run configuration. Compose reads that file automatically. WildFly needs `STOCKPRO_DB_URL`, `STOCKPRO_DB_USER`, `STOCKPRO_DB_PASSWORD`, `STOCKPRO_APP_URL`, `STOCKPRO_OIDC_ISSUER`, `STOCKPRO_OIDC_CLIENT_ID` and `STOCKPRO_OIDC_SECRET`. Keep the admin and demo passwords out of the server configuration.
 3. Start the server without the WAR for the first run. Set `WILDFLY_HOME` to your WildFly installation directory in the terminal. Run the following once from the repository root against the default management port (9990).
 
 ```sh
 "$WILDFLY_HOME/bin/jboss-cli.sh" --connect --file=infra/wildfly/postgres.cli
+"$WILDFLY_HOME/bin/jboss-cli.sh" --connect --file=infra/wildfly/security.cli
 ```
 
-The script deploys the JDBC driver and registers `java:jboss/datasources/StockProDS` in the running server configuration. It skips existing resources and tests the pool. Expect a true result. The server resolves credentials from environment variables.
+The security script creates a StockPro-specific WildFly domain to propagate Jakarta Security identities to EJBs. The database script deploys the JDBC driver and registers `java:jboss/datasources/StockProDS` in the running server configuration. It skips existing resources and tests the pool. Expect a true result. The server resolves credentials from environment variables.
 
-4. Add the WAR to IntelliJ's Deployment tab with context root `/stockpro`. Redeploy and visit [the starter endpoint](http://localhost:8080/stockpro/api/hello-world). The endpoint checks HTTP deployment. The CLI checks database connectivity.
+4. Add `backend/target/stockpro.war` to IntelliJ's Deployment tab with context root `/stockpro`. Use port 8080 and the hostname `localhost` to match the registered OIDC callback. Keep Keycloak running before deployment.
+
+## Authentication configuration
+
+The local defaults are in `.env.example`. Run `infra/keycloak/init-env.sh` after pulling configuration changes. It adds missing settings to the ignored `.env`. Use base URLs without a trailing slash.
+
+- `STOCKPRO_APP_URL` includes the deployed context path. WildFly and the realm import append `/Callback` to this value.
+- `STOCKPRO_OIDC_ISSUER` is the full realm URL. For local Docker use the port published through `STOCKPRO_KEYCLOAK_PORT`. WildFly reads the logout endpoint from the provider metadata.
+- `STOCKPRO_OIDC_CLIENT_ID` identifies the confidential client. For an existing realm, synchronize any client ID or callback changes in the Keycloak console before redeploying. The initial import skips an existing realm.
+
+## Local sign-in
+
+Open [StockPro](http://localhost:8080/stockpro/), select **Sign in with Keycloak** and use a username below with the matching password from the root `.env`. After sign-in, React opens the dashboard selected by the server. **My access** shows your linked account and roles. Use **Sign out** and confirm in Keycloak before switching roles. See the [frontend guide](frontend/README.md) for the development proxy and the data available to each role.
+
+| Username | Password variable | Demo assignment |
+|---|---|---|
+| admin | DEMO_ADMIN | StockPro administrator |
+| chef_entrepot | DEMO_CHEF_ENTREPOT | Warehouse DEMO-A |
+| preparateur | DEMO_PREPARATEUR | Warehouse DEMO-A |
+| acheteur | DEMO_ACHETEUR | Purchasing |
+| transitaire | DEMO_TRANSITAIRE | Customs |
+| comptable | DEMO_COMPTABLE | Billing |
+| client | DEMO_CLIENT | Client DEMO-A |
+
+The separate [Keycloak console](http://localhost:8180/admin/) uses `localadmin` and `KC_ADMIN_PASSWORD`. The development realm requires 12 characters and temporarily locks accounts after five failed attempts. Realm import runs on first creation. Editing the JSON or local passwords does not update an existing realm. Keep the generated `.env` with its corresponding local volumes.
+
+### Articles and locations
+
+The sidebar contains **Overview** and **My access** for every role. Use **Menu** on small screens.
+
+| Role | Articles | Locations |
+|---|---|---|
+| ADMIN | Manage client-owned articles, lots, history and files | Create warehouses and manage their layout |
+| CHEF_ENTREPOT | Search assigned stock and view scoped history | Manage zones, aisles and storage locations in assigned warehouses |
+| CLIENT | Search own articles and view own history and files | No layout access |
+
+Sign in as admin, choose **Locations**, then add a zone, an aisle and a location. Choose **Articles → New article** to register a client’s first lot. New lots have zero stock until a receipt is posted. Search returns one row per lot and storage location with exact quantity and expiry filters. Article ownership stays fixed after creation. An article with stock cannot be archived. An occupied location can only increase capacity.
+
+Uploads use a generated storage key under `~/.stockpro/documents` on WildFly unless `STOCKPRO_DOCUMENT_DIR` specifies a persistent directory outside the web root. PDF, JPEG and PNG files must match the supplied content type and extension, pass parsing and fit within 10 MiB. Images are limited to 20 megapixels. Files download as attachments.
+
+Article timelines include movements and any inventory events present in the V3 read model. The inventory microservice is still pending. The API uses session authentication and requires `X-StockPro-Request: 1` for mutations. Keep cross-origin access disabled.
+
+For a **disposable** WildFly setup with a fresh demo database only, run `python3 infra/keycloak/check-catalog.py --disposable-env PATH_TO_TEST_ENV`. This writes records and files. Use the regular login check for read-only authorization testing.
+
+### Receptions (F-06)
+
+The local demo grants receiving duties to the preparateur at Depot A and gives each demo client a provisional limit of 100 occupied locations if no contract exists. To add an optional example lot and reserve location after demo initialization, run this from the project root.
+
+```sh
+docker compose exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -' < infra/keycloak/receiving-example.sql
+```
+
+1. As ADMIN, open **Receptions → + Arrival notice**. Choose Depot A, client Alpha, the operator and a due date. Add 10 units of DEMO-IN / DEMO-LOT with RESERVE storage.
+2. As the assigned PREPARATEUR or the warehouse's CHEF_ENTREPOT, choose **Inspect delivery**. Enter 10 received and 2 rejected with a reason.
+3. Choose **Review putaway**. Check the locations and choose **Confirm receipt**. The article gains 8 units. Review the completed receipt and article history. If capacity changed, review a new proposal.
+
+The write test `python3 infra/keycloak/check-receptions.py --disposable-env "$DEMO_TEST_ENV"` requires a fresh isolated deployment with demo accounts and empty locations, before loading the optional example. It posts real receipts in that deployment.
+
+### Outbound orders (F-07)
+
+Sign in as `client` and select **Outbound orders → + New order**. Confirm your organization, choose a fulfillment warehouse, select active articles and enter quantities. Enter the delivery address and carrier name, then check the summary before submitting. For the optional example above, use Depot A and DEMO-IN.
+
+Only CLIENT accounts can use `/api/v1/orders`. The server derives ownership from the signed-in profile. A session-scoped stateful EJB holds one draft per session. Reviewing a new selection invalidates older review tokens. Cancel discards the draft. Submitted orders appear in the client's history and dashboard count. Status starts at **Awaiting reservation**. F-08 will reserve stock and F-09 will handle shortages.
+
+RM-06 blocks orders when more than two invoices are unpaid. The local `solde_client` table must be populated for each client. Demo accounts start with zero unpaid invoices. Billing synchronization is pending.
+
+Run `python3 infra/keycloak/check-orders.py --disposable-env "$DEMO_TEST_ENV"` against an isolated deployment initialized with both demo clients. It creates articles and an order and tests role access, mixed ownership, session isolation, cancellation and duplicate submission.
+
+### Verify authorization
+
+Use Python 3.10 or newer. Run `python3 -m unittest discover -s infra/keycloak` for offline checks. Run `python3 infra/keycloak/check-login.py` with WildFly deployed. The script reads the generated root `.env` or an alternate `--env-file` with simple KEY=value entries. Process environment variables take precedence. It exercises the browser authorization code flow for every role, checks role and ownership decisions, and confirms logout. No password grant is enabled.
+
+| GET under `/stockpro/api/v1` | Expected response |
+|---|---|
+| `/me` | 200 for a linked user, 401 without a session |
+| `/me/dashboard` | 200 with role-specific counts and assignments, 401 without a session |
+| `/me/admin` | 204 for ADMIN |
+| `/me/clients/{id}` | 204 for CLIENT with that client ID |
+| `/me/warehouses/{id}` | 204 for CHEF_ENTREPOT assigned to that warehouse |
+
+The permission probes return 403 and log denied access for authenticated users without permission. Use the EJB guards in future business services. Temporary delegations, role-specific business DTOs, and Gateway bearer tokens are separate work. This local HTTP profile uses Keycloak development mode. Production requires HTTPS, secure cookies, production identity storage and a separate realm configuration without demo users.
 
 ## Hosting and grading
 
@@ -31,4 +121,4 @@ Keep the local Docker database for the offline grading setup. For optional hoste
 - `STOCKPRO_DB_URL=jdbc:postgresql://<neon-host>:5432/<database>?sslmode=verify-full`
 - `STOCKPRO_DB_USER` and `STOCKPRO_DB_PASSWORD` from the hosted database role
 
-Use a trusted CA certificate for the JDBC connection. Keep credentials out of the URL. Each environment has independent data. Automatic JPA schema creation is disabled. Schema migrations will accompany the domain model.
+Use a trusted CA certificate for the JDBC connection. Keep credentials out of the URL. Each environment has independent data. Automatic JPA schema creation is disabled. See the [database design and migration setup](docs/database.md) for entity relationships, assumptions and migration instructions.

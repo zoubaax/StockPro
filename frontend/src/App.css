@@ -1,0 +1,91 @@
+.shell {
+  width:min(1140px, 89%);
+  min-height:100svh;
+  display:flex;
+  flex-direction:column;
+  margin:auto;
+}
+header, footer, .hero, .brand, dl div {display:flex; align-items:center; justify-content:space-between}
+header {padding:30px 0; margin-bottom:24px}
+.brand {gap:10px; font-size:26px; letter-spacing:-1.2px; font-weight:750}
+.header-note, footer, small {font-size:14px; color:#61746e}
+footer {margin-top:auto; padding:32px 0; font-size:13px; gap:20px}
+footer span {text-align:right}
+.welcome {
+  display:grid;
+  grid-template-columns: 46% 54%;
+  margin:auto 0;
+  background:white;
+  border-radius:26px;
+  overflow:hidden;
+  border:1px solid #dfe6de;
+  box-shadow:0 16px 60px #26433208;
+}
+.intro {padding:clamp(35px,5.2vw,76px); align-self:center}
+.eyebrow {
+  color:#42695b;
+  text-transform:uppercase;
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:1.5px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.eyebrow::before {content:""; width:20px; height:3px; background:#fa7037}
+h1 {font-size:clamp(36px,4vw,58px); line-height:1.04; letter-spacing:-.055em; margin:22px 0 16px}
+p {font-size:17px; line-height:1.6; color:#50665f; max-width:46ch}
+.primary, .secondary {display:inline-flex; align-items:center; justify-content:center; font-weight:600; border-radius:10px}
+.primary {background:#174e40; color:white; width:100%; padding:16px 22px; justify-content:space-between; margin:32px 0 15px; min-height:56px}
+.primary:hover {background:#103c33}
+.primary span {font-size:24px; line-height:1}
+.secondary {padding:11px 18px; border:1px solid #cddad1; font-size:14px}
+.secondary:hover {background:#e6eee8}
+.intro .secondary {margin-top:24px}
+small {display:block; font-size:13px; line-height:1.55}
+.scene, .hero {
+  background-color:#e5f0e7;
+  background-image:radial-gradient(#729b851f 1px, transparent 1px);
+  background-size:16px 16px;
+}
+.scene {display:grid; place-items:center; min-height:clamp(430px,43vw,550px)}
+.depot {width:95%; display:block}
+.hero {border-radius:22px; padding:30px 5%; position:relative; min-height:256px; overflow:hidden}
+.hero > div {width:63%}
+.hero h1 {font-size:clamp(34px,3.5vw,48px); margin:16px 0 12px}
+.hero .depot {position:absolute; right:3%; width:33%; max-width:330px}
+.refresh span {font-size:20px; vertical-align:-1px}
+.metrics, .details {display:grid; grid-auto-columns:1fr; grid-auto-flow:column; gap:18px; margin-bottom:18px}
+.panel {background:white; border:1px solid #dee6df; border-radius:16px; padding:24px 28px}
+.metrics span, dt {color:#61746e; font-size:15px}
+.metrics strong {margin-top:10px; display:block; font-size:34px; letter-spacing:-1px}
+h2 {font-size:18px; margin-bottom:16px; letter-spacing:-.4px}
+ul {padding-left:18px; color:#425850}
+li {padding:5px}
+li::marker {color:#eb713b}
+.panel p {font-size:15px}
+dl div {padding:15px 0; border-top:1px solid #edf0ec; gap:20px}
+dd {text-align:right}
+@media(max-width:820px) {
+  .shell {width:min(92%,620px)}
+  header {padding:20px 0; margin-bottom:12px}
+  .welcome {grid-template-columns:1fr}
+  .scene {grid-row:1; min-height:0}
+  .scene .depot {max-height:245px}
+  .intro {padding:32px 7%}
+  .hero {min-height:200px; padding:28px}
+  .hero .depot {display:none}
+  .hero > div {width:100%}
+  .details {grid-auto-flow:row}
+  .panel {padding:20px}
+}
+@media(max-width:520px) {
+  .brand {font-size:22px}
+  .header-note,footer {font-size:12px}
+  .metrics {grid-auto-flow:row; gap:10px}
+  .metrics .panel {display:flex; justify-content:space-between; align-items:center; padding:16px}
+  .metrics strong {margin:0; font-size:24px}
+  .intro h1 {margin-top:16px}
+  .intro p, .hero p {font-size:16px}
+  .primary {margin-top:24px}
+}

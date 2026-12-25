@@ -1,0 +1,24 @@
+.orders .panel {margin-bottom:18px; overflow-wrap:anywhere}
+.orders [role=status],.order-status {background:#e3efe6; color:#174e40; padding:10px 14px; border-radius:10px}
+.order-status {font-size:14px; font-weight:600}
+.order-wizard {max-width:850px}
+.order-wizard ol {display:flex; flex-wrap:wrap; list-style:none; gap:8px; padding:0; margin:0 0 26px}
+.order-wizard li {font-size:14px; padding:8px 12px; color:#53675e; border-radius:8px}
+.order-wizard [aria-current] {background:#174e40; color:white; font-weight:600}
+.order-wizard fieldset {display:grid; gap:14px; border:0; margin:0; padding:0; min-width:0}
+.order-wizard input[readonly] {background:#f0f4f1}
+.order-wizard input[type=number] {width:125px; flex:none}
+.order-wizard input[type=checkbox] {width:19px; height:19px; accent-color:#174e40; flex:none}
+.order-actions,.order-line {display:flex; justify-content:space-between; align-items:center; gap:14px}
+.order-line {padding:12px 0; border-bottom:1px solid #e0e8e1}
+.order-line strong:last-child {flex:none}
+.order-actions {margin-top:26px}
+.order-actions .action {margin-left:auto}
+.route-details {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:16px; line-height:1.5}
+.route-details small {display:block; margin-top:14px}
+.reservation {border-top:1px solid #e0e8e1; margin-top:20px; padding-top:18px}
+.reservation p {margin:0 0 14px; max-width:none}
+.reservation [role=alert] {margin-top:14px}
+.lot-summary {padding:16px; background:#f2f7f4; border-radius:10px; margin-bottom:16px}
+.lot-summary .order-line:last-child {border:0; padding-bottom:0}
+.lot-summary small {display:block; margin-top:4px}

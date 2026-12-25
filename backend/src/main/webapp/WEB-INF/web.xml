@@ -1,0 +1,25 @@
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee" version="6.0">
+    <session-config>
+        <session-timeout>15</session-timeout>
+        <cookie-config><http-only>true</http-only></cookie-config>
+        <tracking-mode>COOKIE</tracking-mode>
+    </session-config>
+    <error-page>
+        <error-code>500</error-code>
+        <location>/internal-error</location>
+    </error-page>
+    <security-constraint>
+        <web-resource-collection>
+            <web-resource-name>StockPro login</web-resource-name>
+            <url-pattern>/login</url-pattern>
+        </web-resource-collection>
+        <auth-constraint><role-name>*</role-name></auth-constraint>
+    </security-constraint>
+    <security-role><role-name>ADMIN</role-name></security-role>
+    <security-role><role-name>CHEF_ENTREPOT</role-name></security-role>
+    <security-role><role-name>PREPARATEUR</role-name></security-role>
+    <security-role><role-name>ACHETEUR</role-name></security-role>
+    <security-role><role-name>TRANSITAIRE</role-name></security-role>
+    <security-role><role-name>COMPTABLE</role-name></security-role>
+    <security-role><role-name>CLIENT</role-name></security-role>
+</web-app>

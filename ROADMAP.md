@@ -51,14 +51,18 @@ StockPro/
 **Goal:** Build the core warehouse domain, business rules, internal JSP/JSTL portal, REST APIs, and JMS/WebSocket integration.
 
 ### 2.1 Domain & Persistence (JPA / Hibernate)
-- [ ] **15+ JPA entities** covering `1-1`, `1-N`, `N-N` relationships, `@Embeddable`, `@Version` (optimistic locking), `@PrePersist`, and `@Inheritance` (e.g., `Mouvement` → `Entree`, `Sortie`, `Transfert`).
-- [ ] Named queries & **Criteria API** for paginated multi-criteria search (`F-05`).
+- [x] **16 JPA entities** covering `1-1`, `1-N`, `N-N` relationships, `@Embeddable`, `@Version` (optimistic locking), `@PrePersist`, and `@Inheritance` (e.g., `Mouvement` → `Entree`, `Sortie`, `Transfert`).
+- [x] Named queries for client article lookup and movement history.
+- [x] **Criteria API** for paginated multi-criteria search (`F-05`).
 - [ ] **Bean Validation** (standard + custom validators for `RM-02`).
 - [ ] Seed dataset loader (`D-11`: 2 warehouses, 2,000 locations, 500 items, 10 clients, 20 suppliers, 1 account per role).
 
 ### 2.2 Business Logic (EJB & Business Rules)
-- [ ] `@Stateless` services for Articles/Locations (`F-01`–`F-05`), Receptions/Orders (`F-06`–`F-10`), Picking/Shipping (`F-11`–`F-14`), Admin (`F-33`–`F-35`).
-- [ ] `@Stateful` EJB for multi-step outbound order wizard (`F-07`).
+- [x] `@Stateless` services for Articles/Locations (`F-01`–`F-05`), role-scoped REST endpoints and React sidebar.
+- [ ] Feed inventory counts and anomalies into the F-03 read model from inventory-service.
+- [x] Receiving notices, inspection, putaway and transactional stock updates with role-scoped REST and React screens (`F-06`).
+- [ ] `@Stateless` services for Reservations, waiting lists and scheduling (`F-08`–`F-10`), Picking/Shipping (`F-11`–`F-14`), Admin (`F-33`–`F-35`).
+- [x] `@Stateful` EJB for multi-step outbound orders, CLIENT-scoped REST and React wizard (`F-07`).
 - [ ] `@Singleton @Startup` for reference caches & dashboard aggregation.
 - [ ] `@Schedule` Timer EJB for `RM-01` (24h unvalidated reservation release & 4h waitlist promotion) and carrier reminders (`F-10`).
 - [ ] `@Asynchronous` methods + explicit JTA transactions (`REQUIRED`, `REQUIRES_NEW`).
@@ -66,7 +70,8 @@ StockPro/
 - [ ] Enforce `RM-02` (5% weight variance / dangerous goods), `RM-06` (capacity, max 2 waves/picker, client contract & unpaid invoices), `RM-07` (concurrent picking/reservation locking).
 
 ### 2.3 Security, Web Layer (Portail Interne), REST & Real-Time
-- [ ] **Jakarta Security** (`@OpenIdAuthenticationMechanismDefinition`, `@DeclareRoles`, `@RolesAllowed`, server-side RBAC + resource ownership checks `S-06`–`S-08`).
+- [x] **Jakarta Security** with Keycloak OIDC, seven local accounts, EJB roles and current client / warehouse permission checks.
+- [ ] Apply guards across business endpoints, add temporary delegations and field filtering (`S-06`–`S-08`).
 - [ ] **Servlets + 3 Filters + 1 Listener:** security headers (`CSP`, `X-Content-Type-Options`, `X-Frame-Options`, `HSTS`), request logging, UTF-8 encoding, multipart file upload (`F-04`, MIME/size validation, outside web root).
 - [ ] **JSP / JSTL (Portail Interne):** zero scriptlets, `c:` & `fmt:` i18n (FR/EN), at least 1 custom `.tag`, shared layout, CSRF tokens (`S-09`), XSS escaping (`S-10`).
 - [ ] **JAX-RS (`/api/v1`):** OpenAPI/Swagger docs, DTOs only (no exposed JPA entities), `ExceptionMapper`.
@@ -99,7 +104,7 @@ StockPro/
   - Redis-backed rate limiting (`100 req/min/user`, `S-14`).
   - Correlation ID propagation (`D-14`).
 - [ ] **`frontend/` (React + Vite + Tailwind — Espace Client):**
-  - Keycloak OIDC login flow (`CLIENT` role).
+  - [x] Keycloak OIDC through the WildFly session and role-based React dashboard for all seven roles.
   - Views: Client Stock (`F-05`), Multi-step Outbound Orders (`F-07`, `RM-01`), Shipment Tracking (`F-13`), Invoices & Payments (`F-24`), Real-time Notifications (`F-26`, `F-27`).
 
 ---

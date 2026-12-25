@@ -1,0 +1,51 @@
+.workspace {display:grid; grid-template-columns:242px minmax(0,1fr); min-height:100svh}
+.workspace main {width:100%; max-width:1340px; margin:0 auto; padding:clamp(24px,4vw,60px)}
+.workspace aside {background:#103b33; color:#f8fcf7; padding:38px 20px; position:sticky; top:0; height:100svh; display:flex; flex-direction:column; overflow:auto}
+aside .brand {justify-content:flex-start; padding-left:12px}
+aside nav {display:grid; gap:6px; margin:56px 0 36px}
+aside nav button {padding:14px 16px; display:flex; align-items:center; gap:14px; color:#c6d9d2; border-radius:10px}
+aside nav svg {fill:none; stroke:currentColor; width:20px; stroke-linejoin:round; stroke-width:1.7}
+aside nav button:hover {background:#204e45}
+aside nav [aria-current] {background:#e3efe6; color:#103b33; font-weight:650}
+.account {margin-top:auto; border-top:1px solid #ffffff30; padding:22px 12px 0}
+.account small {color:#bed1ca; margin:5px 0 16px}
+.account button {width:100%; border-color:#ffffff40}
+.account button:hover {background:#204e45}
+.menu-toggle,.shade {display:none}
+.refresh-row {text-align:right; margin:18px 0}
+.heading,.pager,.buttons {display:flex; align-items:center; flex-wrap:wrap; gap:14px}
+.heading,.pager {justify-content:space-between; margin-bottom:24px}
+.heading h1,.heading h2 {margin:0; overflow-wrap:anywhere}
+.heading h1 {font-size:38px}
+.action {background:#174e40; color:white; border-radius:9px; padding:12px 18px; font-weight:600}
+.action:hover {background:#103c33}
+.filters,.editor {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); align-items:end; gap:16px; margin-bottom:24px}
+label {font-size:13px; font-weight:600; color:#426057; display:grid; gap:7px; min-width:0}
+input,select {width:100%; min-width:0; padding:10px; border:1px solid #cdd9d2; border-radius:8px; background:white; color:#16352e; font-weight:400; font-family:inherit; font-size:15px; height:43px}
+.buttons,.pager,td button,.file {color:#19624d; font-size:14px; font-weight:600}
+.buttons button:hover:not(.action),td button:hover,.file:hover {text-decoration:underline}
+.scroll {overflow-x:auto}
+table {width:100%; border-collapse:collapse; text-align:left; font-size:14px}
+td,th {padding:15px 12px; border-bottom:1px solid #e7ece6; overflow-wrap:anywhere; min-width:90px}
+th {background:#f3f6f2; color:#587067; font-size:13px}
+td .buttons {min-width:150px; gap:10px}
+.pager {margin:20px 0 0}
+details {margin:12px 0; font-size:14px}
+summary {cursor:pointer; font-weight:600; padding:10px; background:#f3f6f2; border-radius:8px}
+dialog {width:min(560px,94vw); padding:28px; border:none; border-radius:16px; color:inherit; max-height:90svh}
+dialog::backdrop,.shade {background:#0a241e77}
+dialog .heading button {font-size:24px}
+.editor {grid-template-columns:repeat(2,minmax(0,1fr)); margin:20px 0 0}
+.editor > button,.editor > p,.editor label:has(input[type=file]) {grid-column:1/-1}
+[role=alert], .panel [role=alert] {color:#a43822; margin-bottom:12px}
+.event,.file {display:grid; gap:6px; border-top:1px solid #dfe6de; padding:14px 0; overflow-wrap:anywhere}
+@media(max-width:800px) {
+  .workspace {display:block}
+  .workspace main {padding:76px 16px 28px}
+  .workspace aside {display:none}
+  .workspace aside.open {display:flex; position:fixed; inset:0 auto 0 0; width:245px; padding-top:82px; z-index:3}
+  .menu-toggle {display:block; position:fixed; top:15px; left:16px; padding:10px 14px; border-radius:9px; color:white; background:#174e40; z-index:4}
+  .shade {display:block; position:fixed; inset:0; z-index:2}
+  .heading h1 {font-size:30px}
+  .editor {grid-template-columns:1fr}
+}

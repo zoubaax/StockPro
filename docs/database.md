@@ -1,0 +1,175 @@
+# StockPro database design
+
+The first migration covers the warehouse foundation of F-01 through F-05. V2 adds the user and permanent warehouse assignments. [V3](../backend/src/main/resources/db/migration/V3__article_history.sql) combines movement history with a local projection of inventory counts and anomalies. The inventory service will populate the projection by event ID. Stock reservation, temporary delegations and audit events remain planned. Section 10 excludes F-28 and F-29 for this three-person project.
+
+## Warehouse and ownership · V1
+
+Read each line from left to right. A pair of bars means exactly one, a circle means optional, and a fork means many.
+
+```mermaid
+erDiagram
+    CLIENT ||--o| CONTRAT_CLIENT : "has current terms"
+    CLIENT ||--o{ ARTICLE : owns
+    FAMILLE_ARTICLE o|--o{ ARTICLE : groups
+    ARTICLE ||--o{ DOCUMENT_ARTICLE : describes
+    ARTICLE ||--o{ LOT : identifies
+    ENTREPOT ||--o{ ZONE : contains
+    ZONE ||--o{ ALLEE : contains
+    ALLEE ||--o{ EMPLACEMENT : contains
+    LOT ||--o{ STOCK : occupies
+    EMPLACEMENT ||--o{ STOCK : holds
+    LOT ||--o{ MOUVEMENT_STOCK : traces
+    EMPLACEMENT o|--o{ MOUVEMENT_STOCK : source
+    EMPLACEMENT o|--o{ MOUVEMENT_STOCK : destination
+    ARTICLE {
+        bigint id PK
+        bigint client_id FK
+        bigint famille_id FK
+        string reference
+        string classe_danger
+        datetime archive_le
+    }
+    LOT {
+        bigint id PK
+        bigint article_id FK
+        string numero
+        date dluo
+        string origine
+    }
+    STOCK {
+        bigint id PK
+        bigint lot_id FK
+        bigint emplacement_id FK
+        int quantite
+        int reservee
+        bigint version
+    }
+    EMPLACEMENT {
+        bigint id PK
+        bigint allee_id FK
+        string code
+        string type_emplacement
+        bigint capacite_mm3
+        bigint capacite_g
+        boolean bloque
+    }
+```
+
+### How to read the stock balance
+
+Suppose client A owns article X. Lot L1 occupies two locations, and one of those locations also holds L2.
+
+| Lot | DLUO | Location | Physical | Reserved | Available |
+|---|---|---|---:|---:|---:|
+| L1 | 2028-01-10 | 01 | 5 | 2 | 3 |
+| L1 | 2028-01-10 | 02 | 2 | 0 | 2 |
+| L2 | 2028-03-20 | 01 | 1 | 0 | 1 |
+
+For a four-unit order before either expiry, take three units from L1 at 01 and one from L1 at 02 if both locations are eligible. Reserving increments only `reservee`. Picking reserved goods reduces both counters. A cancellation releases only the reservation.
+
+- **Ownership** follows stock → lot → article → client. A reference is unique per client. Prevent ownership changes once lots exist in the future service. Always scope queries by authenticated client or permitted warehouse.
+- **FEFO** uses the earliest eligible DLUO, then lot ID and location ID for stable ordering. Assume undated lots are nonperishable and sort them last. Exclude blocked locations, customs holds and expired lots. Check expiry again at shipment.
+- **Quantities** assume indivisible units. Dimensions are millimetres and mass is grams. Use decimal arithmetic for volume products to avoid integer overflow.
+- **History** records confirmed inbound, outbound and transfer events. The source is required for outbound, the destination for inbound, and both must differ for transfers. Post corrections as new movements. Persist balances and movements together in one JTA transaction. Inventory anomalies come from the inventory service.
+- **Documents** store metadata and a generated storage key. The upload service must inspect actual bytes, enforce the size limit and keep files outside the web root. Add delivery and dispute document associations with their modules.
+
+## Receiving (V4), outbound orders (V5) and planned fulfillment
+
+[V4](../backend/src/main/resources/db/migration/V4__receptions.sql) links expected lots to a client and warehouse. The operator must have receiving duties at that warehouse. Preview does not reserve capacity. Confirmation locks the receipt and rechecks ownership, contract limits, weight and volume before updating stock and writing one inbound movement per line and location in the same transaction. A fully rejected delivery closes without a movement. Dock appointments are planned.
+
+[V5](../backend/src/main/resources/db/migration/V5__outbound_orders.sql) stores one fulfillment warehouse, client and submitting user per order. A unique review UUID prevents duplicate insertion. Each line links to a distinct active article belonging to the client and snapshots its reference and designation. The order embeds the delivery address and carrier name. The service checks the local unpaid invoice count at selection and locks it for the submission transaction. Missing billing status blocks creation. The initial status is `EN_ATTENTE_RESERVATION` and no stock changes occur in F-07.
+
+```mermaid
+erDiagram
+    ENTREPOT ||--o{ QUAI : has
+    QUAI ||--o{ RENDEZ_VOUS : schedules
+    RENDEZ_VOUS o|--o| RECEPTION : precedes
+    ENTREPOT ||--o{ RECEPTION : receives
+    CLIENT ||--o{ RECEPTION : owns
+    RECEPTION ||--|{ LIGNE_RECEPTION : details
+    LOT ||--o{ LIGNE_RECEPTION : received
+    LIGNE_RECEPTION o|--o{ MOUVEMENT_STOCK : posts
+    CLIENT ||--o| SOLDE_CLIENT : has
+    UTILISATEUR ||--o{ COMMANDE_SORTIE : submits
+    CLIENT ||--o{ COMMANDE_SORTIE : places
+    ENTREPOT ||--o{ COMMANDE_SORTIE : fulfills
+    COMMANDE_SORTIE ||--|{ LIGNE_COMMANDE : contains
+    ARTICLE ||--o{ LIGNE_COMMANDE : requested
+    LIGNE_COMMANDE ||--o{ ATTENTE : queues
+    LIGNE_COMMANDE ||--o{ RESERVATION : allocates
+    STOCK ||--o{ RESERVATION : supplies
+    RESERVATION ||--o{ PRELEVEMENT : picked
+    VAGUE ||--o{ PRELEVEMENT : groups
+    UTILISATEUR ||--o{ VAGUE : assigned
+    COMMANDE_SORTIE ||--o{ EXPEDITION : ships
+    EXPEDITION ||--|{ COLIS : contains
+    COLIS ||--|{ LIGNE_COLIS : packs
+    PRELEVEMENT ||--o{ LIGNE_COLIS : packed
+```
+
+Assume one fulfillment warehouse per order. Check that every line belongs to its parent client, every allocation matches the requested article and warehouse, and packed quantities match picks. Model the delivery address as an embedded snapshot. Keep carrier and tracking details on the shipment.
+
+## Access and accountability · V2 and planned extensions
+
+```mermaid
+erDiagram
+    CLIENT o|--o{ UTILISATEUR : represents
+    UTILISATEUR }o--o{ ENTREPOT : assigned
+    ENTREPOT ||--o{ DELEGATION : scopes
+    UTILISATEUR ||--o{ DELEGATION : grants
+    UTILISATEUR ||--o{ DELEGATION : receives
+    UTILISATEUR ||--o{ EVENEMENT_AUDIT : performs
+```
+
+Map Keycloak subjects to unique local users. Keep roles in Keycloak. Use a join table for permanent assignments and separate dated delegations between distinct managers lasting 1–30 days. Preserve actor snapshots even after account deactivation.
+
+### Implemented JPA mappings
+
+The [domain package](../backend/src/main/java/ma/upf/j2ee/backend/domain) contains 16 entities, including the abstract movement root and its three concrete subtypes. The two mapped superclasses and embedded dimensions are excluded from that count.
+
+| Mapping | Usage |
+|---|---|
+| One-to-one | `Client.souscrire` creates a contract sharing the client primary key through `@MapsId`. |
+| One-to-many | Client → articles → lots and warehouse → zones → aisles → locations. Constructors update inverse collections. |
+| Many-to-many | `Utilisateur.affecter` records permanent assignments in `affectation_entrepot`. The user stores a Keycloak subject and optional client link. Authorization remains a service responsibility. |
+| Association entity | Stock links a lot and a location with physical and reserved counts. `@Version` prevents stale balance updates. |
+| Inheritance | Entree, Sortie and Transfert share `mouvement_stock` with discriminator `type_mouvement`. |
+| Value and lifecycle | Article embeds Dimensions. DocumentArticle and MouvementStock set timestamps in `@PrePersist`. |
+
+Persist parents before children explicitly. Associations have no cascading deletes. Query `Article.parReference` with clientId and reference, or `MouvementStock.historique` with clientId and articleId. Resolve the permitted client from the authenticated context before invoking either query.
+
+## Ownership across services · planned
+
+Each service owns its storage. Exchange IDs and events through APIs and messaging. No foreign keys across databases.
+
+| Database | Relationships and integration |
+|---|---|
+| stockpro_procurement | Supplier ↔ article through catalog entries. Supplier → purchase orders → lines → deliveries. Consume availability changes by article for reorder proposals. |
+| stockpro_inventory | Count → count lines → anomalies → state changes. Reference location and lot IDs. Request blocks and adjustments from core. |
+| stockpro_billing | Client ID → invoices → lines, payments and credit notes. Customs case → SOAP attempts. Feed unpaid counts and clearance results back to core. |
+| stockpro_notifications (MongoDB) | Store notification documents by recipient subject and event ID, including channel, delivery status and read timestamp. |
+
+## Business rules still requiring implementation
+
+| PDF | Transaction or workflow |
+|---|---|
+| RM-01 | Expire unconfirmed orders after 24 h. Release allocations and offer stock to the oldest waiting line for 4 h. Retry promotion on receipt and expiry. |
+| RM-02 | Compare measured and theoretical package mass and check the supplied hazard matrix. Block above 5% deviation or incompatibility. Require manager justification and notify client on override. |
+| RM-03 | Track monthly customs credit per client. Keep goods under customs hold during SOAP failure and schedule retry. |
+| RM-04 | Propose maximum minus available below reorder point. Recheck DLUO before shipping. |
+| RM-05 | Block affected locations and alert managers by email and in real time within a minute for value variance above 2% or cold-zone excursions. |
+| RM-06 | Lock the contract and affected locations in consistent order. Sum mass and volume across all lots and count distinct occupied locations per client. Enforce two active waves per picker and block orders above two unpaid invoices. |
+| RM-07 | Update versioned balances atomically. Recheck availability on conflict. Test two competing transactions on the last unit. |
+| RM-08 | Audit reads and writes of movements, inventory adjustments and customs cases in their owning services. Record actor, action, entity, timestamp and IP. Give runtime roles insert-only audit access. The movement trigger alone does not implement auditing. |
+
+## Reproduce the schema check
+
+Run `cd backend && ./mvnw verify` with Docker running. DomainIT loads [V1](../backend/src/main/resources/db/migration/V1__warehouse_core.sql) and [V2](../backend/src/main/resources/db/migration/V2__warehouse_assignments.sql) plus V3, V4 and V5 into disposable PostgreSQL 16, validates the mappings and tests competing reservations. The application does not yet run migrations automatically.
+
+To initialize a **fresh** local core database once, run from the repository root after starting Compose.
+
+```sh
+cat backend/src/main/resources/db/migration/V{1,2,3,4,5}__*.sql | docker compose exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -'
+```
+
+Apply only missing migrations in version order on existing databases.

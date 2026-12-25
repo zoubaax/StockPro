@@ -1,0 +1,92 @@
+package ma.upf.j2ee.backend.domain;
+
+import jakarta.persistence.*;
+import jakarta.validation.Valid;
+import java.time.Instant;
+import java.time.Duration;
+import java.util.*;
+
+@Entity
+@Table(name = "commande_sortie")
+public class CommandeSortie extends EntiteVersionnee {
+    public enum Statut { EN_ATTENTE_RESERVATION, RESERVEE, VALIDEE, ANNULEE }
+
+    @Column(nullable = false, unique = true)
+    private UUID demande;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    private Client client;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    private Entrepot entrepot;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    private Utilisateur utilisateur;
+    @Column(name = "cree_le", nullable = false)
+    private Instant creeLe;
+    @Enumerated(EnumType.STRING)
+    private Statut statut;
+    @Column(name = "reserve_le")
+    private Instant reserveLe;
+    private Instant expiration;
+    @Column(name = "valide_le")
+    private Instant valideLe;
+    @Column(name = "annule_le")
+    private Instant annuleLe;
+    @Embedded @Valid
+    private AdresseLivraison adresse;
+    private String transporteur;
+
+    @OneToMany(mappedBy = "commande", cascade = CascadeType.PERSIST)
+    @OrderBy("id")
+    private List<LigneCommande> lignes = new ArrayList<>();
+
+    protected CommandeSortie() {}
+
+    public CommandeSortie(UUID demande, Client client, Entrepot entrepot, Utilisateur utilisateur,
+                          AdresseLivraison adresse, String transporteur) {
+        if (!client.getId().equals(utilisateur.getClient().getId())) {
+            throw new IllegalArgumentException("Order owner mismatch");
+        }
+        this.demande = demande;
+        this.client = client;
+        this.entrepot = entrepot;
+        this.utilisateur = utilisateur;
+        this.adresse = adresse;
+        this.transporteur = transporteur;
+        creeLe = Instant.now();
+        statut = Statut.EN_ATTENTE_RESERVATION;
+    }
+
+    public void ajouter(Article article, int quantite) {
+        if (!client.getId().equals(article.getClient().getId()) || article.getArchiveLe() != null || quantite < 1) {
+            throw new IllegalArgumentException("Invalid order line");
+        }
+        lignes.add(new LigneCommande(this, article, quantite));
+    }
+
+    public void reserver(Instant maintenant) {
+        if (statut != Statut.EN_ATTENTE_RESERVATION) throw new IllegalStateException();
+        reserveLe = maintenant;
+        expiration = maintenant.plus(Duration.ofHours(24));
+        statut = Statut.RESERVEE;
+    }
+
+    public void valider(Instant maintenant) {
+        if (statut != Statut.RESERVEE || !maintenant.isBefore(expiration)) throw new IllegalStateException();
+        valideLe = maintenant;
+        statut = Statut.VALIDEE;
+    }
+
+    public void annuler(Instant maintenant) {
+        if (statut != Statut.RESERVEE) throw new IllegalStateException();
+        annuleLe = maintenant;
+        statut = Statut.ANNULEE;
+    }
+
+    public Instant getExpiration() { return expiration; }
+    public Client getClient() { return client; }
+    public Entrepot getEntrepot() { return entrepot; }
+    public Instant getCreeLe() { return creeLe; }
+    public Statut getStatut() { return statut; }
+    public AdresseLivraison getAdresse() { return adresse; }
+    public String getTransporteur() { return transporteur; }
+    public List<LigneCommande> getLignes() { return List.copyOf(lignes); }
+}
