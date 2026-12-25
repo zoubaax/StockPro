@@ -9,7 +9,7 @@ import java.util.*;
 @Entity
 @Table(name = "commande_sortie")
 public class CommandeSortie extends EntiteVersionnee {
-    public enum Statut { EN_ATTENTE_RESERVATION, RESERVEE, VALIDEE, ANNULEE }
+    public enum Statut { EN_ATTENTE_RESERVATION, EN_LISTE_ATTENTE, RESERVEE, VALIDEE, ANNULEE }
 
     @Column(nullable = false, unique = true)
     private UUID demande;
@@ -23,6 +23,8 @@ public class CommandeSortie extends EntiteVersionnee {
     private Instant creeLe;
     @Enumerated(EnumType.STRING)
     private Statut statut;
+    @Column(name = "attente_le")
+    private Instant attenteLe;
     @Column(name = "reserve_le")
     private Instant reserveLe;
     private Instant expiration;
@@ -62,10 +64,16 @@ public class CommandeSortie extends EntiteVersionnee {
         lignes.add(new LigneCommande(this, article, quantite));
     }
 
-    public void reserver(Instant maintenant) {
+    public void rejoindreListe(Instant maintenant) {
         if (statut != Statut.EN_ATTENTE_RESERVATION) throw new IllegalStateException();
+        attenteLe = Objects.requireNonNull(maintenant);
+        statut = Statut.EN_LISTE_ATTENTE;
+    }
+
+    public void reserver(Instant maintenant) {
+        if (statut != Statut.EN_ATTENTE_RESERVATION && statut != Statut.EN_LISTE_ATTENTE) throw new IllegalStateException();
         reserveLe = maintenant;
-        expiration = maintenant.plus(Duration.ofHours(24));
+        expiration = maintenant.plus(Duration.ofHours(statut == Statut.EN_LISTE_ATTENTE ? 4 : 24));
         statut = Statut.RESERVEE;
     }
 
@@ -76,11 +84,12 @@ public class CommandeSortie extends EntiteVersionnee {
     }
 
     public void annuler(Instant maintenant) {
-        if (statut != Statut.RESERVEE) throw new IllegalStateException();
+        if (statut != Statut.RESERVEE && statut != Statut.EN_LISTE_ATTENTE) throw new IllegalStateException();
         annuleLe = maintenant;
         statut = Statut.ANNULEE;
     }
 
+    public Instant getAttenteLe() { return attenteLe; }
     public Instant getExpiration() { return expiration; }
     public Client getClient() { return client; }
     public Entrepot getEntrepot() { return entrepot; }

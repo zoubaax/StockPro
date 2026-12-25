@@ -28,5 +28,5 @@ public final class Orders {
     public record Allocation(String reference, String lot, LocalDate expiry, long quantity) {}
     public record Summary(long id, Instant created, CommandeSortie.Statut status, String warehouse,
                           List<Line> lines, AdresseLivraison address, String carrier,
-                          Instant expiresAt, List<Allocation> allocations) {}
+                          Instant queuedAt, Instant expiresAt, List<Allocation> allocations) {}
 }

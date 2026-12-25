@@ -14,5 +14,6 @@ docker compose up -d --wait postgres keycloak
     cat backend/src/main/resources/db/migration/V4__receptions.sql
     cat backend/src/main/resources/db/migration/V5__outbound_orders.sql
     cat backend/src/main/resources/db/migration/V6__reservations.sql
+    cat backend/src/main/resources/db/migration/V7__waitlist.sql
     cat infra/keycloak/demo.sql infra/keycloak/receiving-demo.sql
 } | docker compose exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -'

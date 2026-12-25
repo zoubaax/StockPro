@@ -68,7 +68,7 @@ public class OrderService {
         var lines = order.getLignes().stream().map(l -> new Line(l.getArticle().getId(),
                 l.getReference(), l.getDesignation(), l.getQuantite())).toList();
         return new Summary(order.getId(), order.getCreeLe(), order.getStatut(), order.getEntrepot().getNom(),
-                lines, order.getAdresse(), order.getTransporteur(), order.getExpiration(), allocations(order));
+                lines, order.getAdresse(), order.getTransporteur(), order.getAttenteLe(), order.getExpiration(), allocations(order));
     }
 
     private List<Allocation> allocations(CommandeSortie order) {

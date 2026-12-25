@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotNull;
 import ma.upf.j2ee.backend.catalog.Catalog;
 import ma.upf.j2ee.backend.catalog.CatalogException;
 import ma.upf.j2ee.backend.domain.*;
+import ma.upf.j2ee.backend.orders.StockAvailable;
 import ma.upf.j2ee.backend.security.AccessDenied;
 import ma.upf.j2ee.backend.security.AccessService;
 
@@ -28,6 +29,8 @@ public class ReceptionService {
     private AccessService access;
     @Inject
     private ReceivingStock stock;
+    @Inject
+    private StockAvailable available;
     @Resource
     private SessionContext context;
 
@@ -132,6 +135,7 @@ public class ReceptionService {
         }
         for (var placement : verified) stock.post(byId.get(placement.lineId()), placement, actor());
         receipt.terminer(actor());
+        if (!verified.isEmpty()) available.publish(receipt.getClient().getId(), receipt.getEntrepot().getId());
         em.flush();
         return view(receipt);
     }

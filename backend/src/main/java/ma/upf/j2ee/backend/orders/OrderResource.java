@@ -6,6 +6,8 @@ import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.*;
+import jakarta.ws.rs.core.Response;
+import java.util.Map;
 import ma.upf.j2ee.backend.catalog.Catalog.Page;
 import static ma.upf.j2ee.backend.orders.Orders.*;
 
@@ -19,8 +21,15 @@ public class OrderResource {
     @EJB private ReservationService reservations;
 
     @POST @Path("{id}/reserve")
-    public void reserve(@PathParam("id") long id) {
-        reservations.reserve(id);
+    public Response reserve(@PathParam("id") long id) {
+        if (reservations.reserve(id)) return Response.noContent().build();
+        return Response.status(409).entity(Map.of("code", "WAITLIST_AVAILABLE",
+                "message", "Not enough stock is available for this order. No units were reserved.")).build();
+    }
+
+    @POST @Path("{id}/waitlist")
+    public void waitlist(@PathParam("id") long id) {
+        reservations.waitlist(id);
     }
 
     @POST @Path("{id}/validate")

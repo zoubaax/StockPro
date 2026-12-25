@@ -15,7 +15,7 @@ infra/keycloak/init-demo.sh
 (cd backend && ./mvnw clean verify)
 ```
 
-The second script starts PostgreSQL at 127.0.0.1:5433 and Keycloak at localhost:8180, initializes V1 and V2 if missing, applies the V3 history view, V4 receiving schema, V5 outbound orders and V6 reservations, and links seven demo users to their Keycloak subjects. Run it only on the local demonstration database. The local volumes persist after Compose stops. A repeat run keeps existing accounts and assignments. The scripts are for bootstrapping the demo, not general schema upgrades.
+The second script starts PostgreSQL at 127.0.0.1:5433 and Keycloak at localhost:8180, initializes V1 and V2 if missing, applies the V3 history view, V4 receiving schema, V5 outbound orders, V6 reservations and V7 waitlist, and links seven demo users to their Keycloak subjects. Run it only on the local demonstration database. The local volumes persist after Compose stops. A repeat run keeps existing accounts and assignments. The scripts are for bootstrapping the demo, not general schema upgrades.
 
 Maven runs the React production build and packages the frontend and REST API together in `backend/target/stockpro.war`. The JDBC driver is staged under `backend/target/drivers`. Integration tests start a disposable PostgreSQL 16 container with independent credentials and a random port. Use `./mvnw test` inside backend for unit tests only.
 
@@ -107,7 +107,15 @@ Run `python3 infra/keycloak/check-orders.py --disposable-env "$DEMO_TEST_ENV"` a
 3. Review the lot quantities and deadline. **Validate order** retains stock for picking. **Cancel order** releases the hold. Unvalidated orders expire after 24 hours. A scheduled EJB checks overdue holds every minute.
 4. Check **Articles** for on-hand, reserved and available quantities. Reservation does not reduce physical stock.
 
-Only the owning CLIENT may POST to `/api/v1/orders/{id}/reserve`, `/validate` or `/cancel`. Actions use the existing session and mutation header. Stale actions and shortages return HTTP 409. Retry after a receipt if stock is short. Automatic waiting-list offers are part of F-09.
+Only the owning CLIENT may POST to `/api/v1/orders/{id}/reserve`, `/validate` or `/cancel`. Actions use the existing session and mutation header. Stale actions and shortages return HTTP 409. A shortage returns the code `WAITLIST_AVAILABLE`.
+
+### Waiting list (F-09)
+
+On an existing database apply `V7__waitlist.sql` before deploying the new WAR. WildFly needs the full profile with messaging enabled.
+
+In **Outbound orders**, choose **Reserve stock**. If stock is short, choose **Join waiting list** (`POST /api/v1/orders/{id}/waitlist`). No partial quantities are held. You can cancel a waiting order to leave the queue.
+
+After a receipt, cancellation or expiry, a JMS consumer offers eligible stock to waiting orders in queue order for each client, warehouse and article. Refresh **Outbound orders** to see the assigned FEFO lots and deadline. Validate within **4 hours** or the timer cancels the order and passes the stock to the next eligible order. Direct reservations still last 24 hours.
 
 For a fresh isolated test deployment, load `infra/keycloak/fefo-test.sql` after demo initialization, then run `python3 infra/keycloak/check-reservations.py --disposable-env "$DEMO_TEST_ENV"`. This writes test stock and orders. It covers role restrictions, concurrent reservations, expiry ordering, customs and blocked locations, remote stock, shortages and cancellation.
 

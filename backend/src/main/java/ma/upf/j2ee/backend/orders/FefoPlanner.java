@@ -1,6 +1,5 @@
 package ma.upf.j2ee.backend.orders;
 
-import ma.upf.j2ee.backend.catalog.CatalogException;
 import ma.upf.j2ee.backend.domain.*;
 import java.time.LocalDate;
 import java.util.*;
@@ -15,7 +14,7 @@ final class FefoPlanner {
             .thenComparing(s -> s.getLot().getId())
             .thenComparing(s -> s.getEmplacement().getId());
 
-    static List<Allocation> plan(List<LigneCommande> lines, List<Stock> candidates, LocalDate today) {
+    static Optional<List<Allocation>> plan(List<LigneCommande> lines, List<Stock> candidates, LocalDate today) {
         var byArticle = new HashMap<Long, List<Stock>>();
         for (var stock : candidates) {
             if (stock.getDisponible() <= 0 || !eligible(stock, today)) continue;
@@ -33,12 +32,9 @@ final class FefoPlanner {
                 remaining -= units;
                 if (remaining == 0) break;
             }
-            if (remaining > 0) {
-                throw new CatalogException(409, line.getReference() + " is short by " + remaining
-                        + " units at this warehouse. No stock was reserved.");
-            }
+            if (remaining > 0) return Optional.empty();
         }
-        return result;
+        return Optional.of(result);
     }
 
     static boolean eligible(Stock stock, LocalDate today) {

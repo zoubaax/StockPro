@@ -3,6 +3,7 @@ package ma.upf.j2ee.backend;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.OptimisticLockException;
 import ma.upf.j2ee.backend.domain.*;
+import ma.upf.j2ee.backend.orders.WaitlistChecks;
 import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -22,7 +23,7 @@ class DomainIT {
             try (var connection = DriverManager.getConnection(db.getJdbcUrl(), db.getUsername(), db.getPassword());
                  var sql = connection.createStatement()) {
                 for (String file : List.of("V1__warehouse_core.sql", "V2__warehouse_assignments.sql", "V3__article_history.sql",
-                        "V4__receptions.sql", "V5__outbound_orders.sql", "V6__reservations.sql")) {
+                        "V4__receptions.sql", "V5__outbound_orders.sql", "V6__reservations.sql", "V7__waitlist.sql")) {
                     try (var input = getClass().getResourceAsStream("/db/migration/" + file)) {
                         assertNotNull(input);
                         sql.execute(new String(input.readAllBytes(), StandardCharsets.UTF_8));
@@ -43,6 +44,7 @@ class DomainIT {
             }
             try (var factory = config.buildSessionFactory()) {
                 var id = roundTrip(factory);
+                WaitlistChecks.run(factory, id);
                 competingReservations(factory, id);
             }
         }

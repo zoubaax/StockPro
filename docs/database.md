@@ -83,7 +83,7 @@ For a four-unit order before either expiry, take three units from L1 at 01 and o
 
 - `RESERVEE` holds all lines for 24 hours from reservation.
 - `VALIDEE` retains the allocation for picking. Validation rechecks eligibility and the deadline.
-- `ANNULEE` releases each allocation once on cancellation or timeout. The timer processes up to 200 overdue orders per minute in separate transactions. It locks and rechecks each order before releasing it. Waiting-list reassignment is pending F-09.
+- `ANNULEE` releases each allocation once on cancellation or timeout. The timer processes up to 200 overdue orders per minute in separate transactions. It locks and rechecks each order before releasing it. A transactional JMS message triggers waiting-list reassignment.
 
 ```mermaid
 erDiagram
@@ -101,7 +101,7 @@ erDiagram
     ENTREPOT ||--o{ COMMANDE_SORTIE : fulfills
     COMMANDE_SORTIE ||--|{ LIGNE_COMMANDE : contains
     ARTICLE ||--o{ LIGNE_COMMANDE : requested
-    LIGNE_COMMANDE ||--o{ ATTENTE : queues
+    %% Waiting orders use commande_sortie.attente_le and the existing order lines.
     LIGNE_COMMANDE ||--o{ RESERVATION : allocates
     STOCK ||--o{ RESERVATION : supplies
     RESERVATION ||--o{ PRELEVEMENT : picked
@@ -179,3 +179,9 @@ cat backend/src/main/resources/db/migration/V{1,2,3,4,5,6}__*.sql | docker compo
 ```
 
 Apply only missing migrations in version order on existing databases.
+
+### Waiting list (F-09)
+
+[V7](../backend/src/main/resources/db/migration/V7__waitlist.sql) adds `attente_le` and a partial FIFO index. `EN_LISTE_ATTENTE` orders hold no stock. Their lines define the articles on which they take priority, scoped to the same client and warehouse. Ties use the order id. A blocked basket keeps priority on its articles while unrelated orders can proceed.
+
+Direct reservations and promotions serialize on the client row. A receipt or release publishes a JMS event in its transaction. The consumer rechecks the queue under lock and allocates whole baskets using FEFO. A promoted order retains `attente_le`, enters `RESERVEE` and expires after four hours. Replayed events skip orders already served.

@@ -14,7 +14,7 @@ export async function request(path, { method = 'GET', body, signal } = {}) {
   if (!response.ok) {
     const error = await response.json().catch(() => null)
     const fallback = { 400: 'Check your input.', 403: 'Access denied.', 413: 'File too large.' }
-    throw new Error(error?.message || fallback[response.status] || 'Request failed. Try again.')
+    throw Object.assign(new Error(error?.message || fallback[response.status] || 'Request failed. Try again.'), { code: error?.code })
   }
   return response.status === 204 ? null : response.json()
 }
