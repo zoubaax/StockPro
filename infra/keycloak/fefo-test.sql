@@ -1,4 +1,4 @@
--- Isolated F-08 fixture only. Use after demo.sql on a fresh database.
+-- Isolated F-08/F-11 fixture only. Use after demo.sql on a fresh database.
 INSERT INTO article(client_id, reference, designation, longueur_mm, largeur_mm, hauteur_mm, poids_g)
 SELECT id, ref, ref, 10, 10, 10, 50 FROM client CROSS JOIN (VALUES ('FEFO-A'), ('FEFO-B')) f(ref)
 WHERE code = 'DEMO-A';
@@ -19,3 +19,11 @@ SELECT l.id, e.id, units FROM
             ('EXPIRED','ONE',20),('BLOCKED','BLOCKED',20),('REMOTE','REMOTE',20),('CUSTOMS','CUSTOMS',20)) t(num, slot, units)
 JOIN lot l ON l.numero=num JOIN article p ON p.id=l.article_id AND p.reference='FEFO-A'
 JOIN emplacement e ON e.code=slot JOIN allee a ON a.id=e.allee_id AND a.code='FEFO';
+
+-- Put the second bin in an earlier aisle. The FEFO reservation order differs from the pick route.
+INSERT INTO allee(zone_id, code)
+SELECT z.id, 'A-01' FROM zone z JOIN entrepot e ON e.id=z.entrepot_id
+WHERE e.code='DEMO-A' AND z.code='FEFO';
+UPDATE emplacement e SET allee_id=target.id
+FROM allee source JOIN allee target ON target.zone_id=source.zone_id
+WHERE e.allee_id=source.id AND source.code='FEFO' AND target.code='A-01' AND e.code='TWO';

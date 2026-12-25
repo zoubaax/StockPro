@@ -191,3 +191,9 @@ Direct reservations and promotions serialize on the client row. A receipt or rel
 [V8](../backend/src/main/resources/db/migration/V8__dock_schedule.sql) adds an optional booking to each reception. Dock codes are normalized to uppercase within a warehouse. Booking times are stored as instants and displayed in Africa/Casablanca. The warehouse row serializes new bookings and edits. Two open appointments conflict if they share a dock and each starts before the other ends.
 
 A reminder worker locks the receipt and rechecks its slot, completion and send status before SMTP submission. It writes `rappel_envoye` on success. SMTP is outside the database transaction, so a failure after SMTP acceptance but before commit can cause a duplicate on retry.
+
+### Picking waves (F-11)
+
+[V9](../backend/src/main/resources/db/migration/V9__picking.sql) links orders to a warehouse wave and each picked reservation to a unique stock movement. The manager locks the picker before checking the two-wave limit and locks the selected orders by id. Only validated orders from that warehouse enter `EN_PREPARATION`.
+
+The assigned picker confirms a full allocation. The wave and stock row are locked in the transaction. The movement, balance updates and order transition to `PREPAREE` commit together. Duplicate confirmations return HTTP 409. Picking reduces both balances equally, leaving available units unchanged.

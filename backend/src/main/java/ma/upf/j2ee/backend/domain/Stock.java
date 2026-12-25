@@ -65,6 +65,11 @@ public class Stock extends EntiteVersionnee {
         reservee += nombre;
     }
 
+    public void prelever(int nombre) {
+        liberer(nombre);
+        quantite -= nombre;
+    }
+
     public void liberer(int nombre) {
         if (nombre <= 0 || nombre > reservee) {
             throw new IllegalArgumentException("Réservation insuffisante");

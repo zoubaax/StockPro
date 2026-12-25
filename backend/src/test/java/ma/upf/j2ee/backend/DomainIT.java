@@ -24,7 +24,7 @@ class DomainIT {
                  var sql = connection.createStatement()) {
                 for (String file : List.of("V1__warehouse_core.sql", "V2__warehouse_assignments.sql", "V3__article_history.sql",
                         "V4__receptions.sql", "V5__outbound_orders.sql", "V6__reservations.sql", "V7__waitlist.sql",
-                        "V8__dock_schedule.sql")) {
+                        "V8__dock_schedule.sql", "V9__picking.sql")) {
                     try (var input = getClass().getResourceAsStream("/db/migration/" + file)) {
                         assertNotNull(input);
                         sql.execute(new String(input.readAllBytes(), StandardCharsets.UTF_8));
@@ -40,7 +40,7 @@ class DomainIT {
                     Lot.class, Entrepot.class, Zone.class, Allee.class, Emplacement.class, Stock.class,
                     DocumentArticle.class, Utilisateur.class, MouvementStock.class, Entree.class,
                     Sortie.class, Transfert.class, Reception.class, LigneReception.class,
-                    CommandeSortie.class, LigneCommande.class, Reservation.class)) {
+                    CommandeSortie.class, LigneCommande.class, Reservation.class, Vague.class)) {
                 config.addAnnotatedClass(type);
             }
             try (var factory = config.buildSessionFactory()) {

@@ -10,6 +10,8 @@ public class Reservation extends Entite {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Stock stock;
     private int quantite;
+    @OneToOne(fetch = FetchType.LAZY)
+    private Sortie sortie;
 
     protected Reservation() {}
 
@@ -26,5 +28,17 @@ public class Reservation extends Entite {
     public LigneCommande getLigne() { return ligne; }
     public Stock getStock() { return stock; }
     public int getQuantite() { return quantite; }
-    public void liberer() { stock.liberer(quantite); }
+    public boolean isPicked() { return sortie != null; }
+
+    public Sortie prelever(String auteur) {
+        if (sortie != null) throw new IllegalStateException();
+        stock.prelever(quantite);
+        sortie = new Sortie(stock.getLot(), stock.getEmplacement(), quantite, auteur);
+        return sortie;
+    }
+
+    public void liberer() {
+        if (sortie != null) throw new IllegalStateException();
+        stock.liberer(quantite);
+    }
 }

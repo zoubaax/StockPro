@@ -9,7 +9,7 @@ import java.util.*;
 @Entity
 @Table(name = "commande_sortie")
 public class CommandeSortie extends EntiteVersionnee {
-    public enum Statut { EN_ATTENTE_RESERVATION, EN_LISTE_ATTENTE, RESERVEE, VALIDEE, ANNULEE }
+    public enum Statut { EN_ATTENTE_RESERVATION, EN_LISTE_ATTENTE, RESERVEE, VALIDEE, EN_PREPARATION, PREPAREE, ANNULEE }
 
     @Column(nullable = false, unique = true)
     private UUID demande;
@@ -23,6 +23,8 @@ public class CommandeSortie extends EntiteVersionnee {
     private Instant creeLe;
     @Enumerated(EnumType.STRING)
     private Statut statut;
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Vague vague;
     @Column(name = "attente_le")
     private Instant attenteLe;
     @Column(name = "reserve_le")
@@ -87,6 +89,19 @@ public class CommandeSortie extends EntiteVersionnee {
         if (statut != Statut.RESERVEE && statut != Statut.EN_LISTE_ATTENTE) throw new IllegalStateException();
         annuleLe = maintenant;
         statut = Statut.ANNULEE;
+    }
+
+    public void affecter(Vague vague) {
+        if (statut != Statut.VALIDEE || !entrepot.getId().equals(vague.getEntrepot().getId())) {
+            throw new IllegalStateException();
+        }
+        this.vague = vague;
+        statut = Statut.EN_PREPARATION;
+    }
+
+    public void preparer() {
+        if (statut != Statut.EN_PREPARATION) throw new IllegalStateException();
+        statut = Statut.PREPAREE;
     }
 
     public Instant getAttenteLe() { return attenteLe; }

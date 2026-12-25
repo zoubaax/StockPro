@@ -15,7 +15,7 @@ infra/keycloak/init-demo.sh
 (cd backend && ./mvnw clean verify)
 ```
 
-The second script starts PostgreSQL at 127.0.0.1:5433 and Keycloak at localhost:8180, initializes V1 and V2 if missing, applies the V3 history view, V4 receiving schema, V5 outbound orders, V6 reservations, V7 waitlist and V8 dock schedule, and links seven demo users to their Keycloak subjects. Run it only on the local demonstration database. The local volumes persist after Compose stops. A repeat run keeps existing accounts and assignments. The scripts are for bootstrapping the demo, not general schema upgrades.
+The second script starts PostgreSQL at 127.0.0.1:5433 and Keycloak at localhost:8180, initializes V1 and V2 if missing, applies the V3 history view, V4 receiving schema, V5 outbound orders, V6 reservations, V7 waitlist, V8 dock schedule and V9 picking waves, and links seven demo users to their Keycloak subjects. Run it only on the local demonstration database. The local volumes persist after Compose stops. A repeat run keeps existing accounts and assignments. The scripts are for bootstrapping the demo, not general schema upgrades.
 
 Maven runs the React production build and packages the frontend and REST API together in `backend/target/stockpro.war`. The JDBC driver is staged under `backend/target/drivers`. Integration tests start a disposable PostgreSQL 16 container with independent credentials and a random port. Use `./mvnw test` inside backend for unit tests only.
 
@@ -130,6 +130,17 @@ Admins can schedule any warehouse. Warehouse managers can edit assigned warehous
 The timer runs every minute. It sends a reminder during the hour before arrival and retries failed SMTP submissions until the appointment starts. Changed bookings reset the reminder. Completed and unscheduled arrivals are skipped. For a local test, choose a start 5–10 minutes from now and check [MailHog](http://localhost:8025). MailHog captures the email locally. It does not deliver to external addresses. WildFly defaults to `STOCKPRO_SMTP_HOST=127.0.0.1` and `STOCKPRO_SMTP_PORT=1025`.
 
 Run `python3 infra/keycloak/check-docks.py --disposable-env "$DEMO_TEST_ENV"` against a disposable demo deployment to test access, conflicts, scheduling and cancellation.
+
+### Picking waves (F-11)
+
+Apply `V9__picking.sql` before deployment. Set `affectation_entrepot.preparation` for each authorized picker and warehouse. The demo setup grants this to the PREPARATEUR at Depot A. Keycloak roles still control access.
+
+1. As CLIENT, reserve and validate one or more outbound orders.
+2. As CHEF_ENTREPOT, open **Picking waves → New wave**. Choose one managed warehouse, an available picker and up to 50 validated orders. A picker can have at most two active waves across all warehouses.
+3. As PREPARATEUR, open **Picking waves**. Follow the list by zone, aisle and bin. Check the order, lot and quantity before confirming each pick. Each confirmation removes the allocated units from physical and reserved balances and records a stock movement. An order becomes picked after its last allocation. The wave closes when all its orders are picked.
+4. Use **Completed** for the picking history. Refresh to view work recorded in other sessions.
+
+Run `python3 infra/keycloak/check-picking.py --disposable-env "$DEMO_TEST_ENV"` on a fresh isolated demo deployment after loading `infra/keycloak/fefo-test.sql`. The test consumes stock. Use a separate fresh deployment for the F-08/F-09 checks.
 
 ### Verify authorization
 

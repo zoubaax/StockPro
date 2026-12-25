@@ -7,6 +7,8 @@ const labels = {
   EN_LISTE_ATTENTE: 'Waitlisted',
   RESERVEE: 'Reserved',
   VALIDEE: 'Validated',
+  EN_PREPARATION: 'Picking in progress',
+  PREPAREE: 'Picked',
   ANNULEE: 'Cancelled',
 }
 
