@@ -1,8 +1,12 @@
 # StockPro — Project Roadmap & Implementation Phases
 
-> **Stack:** WildFly 31+ (Jakarta EE 10, Java 21) · Spring Boot 3 (Microservices & Spring Cloud Gateway) · React + Vite (`frontend/`) · Keycloak 24+ · PostgreSQL 16 (Neon in dev / Docker in prod) · MongoDB 7 · Redis · ActiveMQ Artemis · JAX-WS (Douane SOAP) · Prometheus + Grafana · Docker Compose
+> **Stack:** WildFly 31+ (Jakarta EE 10, Java 21) · Spring Boot 3 (Microservices & Spring Cloud Gateway) · React + Vite (`frontend/`) · Keycloak 24+ · PostgreSQL 16 (Docker locally and for grading / Testcontainers for integration / optional Neon hosting) · MongoDB 7 · Redis · ActiveMQ Artemis · JAX-WS (Douane SOAP) · Prometheus + Grafana · Docker Compose
 
 ---
+
+## Scope for three students
+
+Section 10 excludes supervision and warehouse chat (F-28 and F-29). Real-time notifications, inventory alerts, reporting and observability remain in scope. Start with the core while one contributor is active. See [local setup](README.md).
 
 ## Target Monorepo Structure
 
@@ -28,8 +32,8 @@ StockPro/
 
 **Goal:** Get the monorepo, build tooling, and shared Docker infrastructure running cleanly.
 
-- [ ] Upgrade `backend/pom.xml` to **Java 21** and **Jakarta EE 10** (`10.0.0`) + PostgreSQL JDBC driver + WildFly plugins/dependencies.
-- [ ] Configure `backend/src/main/resources/META-INF/persistence.xml` for **JPA 3.1 / Hibernate** (compatible with Neon PostgreSQL in dev and Docker PostgreSQL 16 in production).
+- [x] Upgrade `backend/pom.xml` to **Java 21** and **Jakarta EE 10** (`10.0.0`) + PostgreSQL JDBC driver staged for WildFly deployment.
+- [x] Configure `backend/src/main/resources/META-INF/persistence.xml` for **JPA 3.1 / Hibernate** (JTA datasource via environment variables).
 - [ ] Create `.env.example` (DB URLs/credentials, Keycloak realm/client secrets, mail, ports).
 - [ ] Create `docker-compose.yml` with separate networks (`frontend`, `backend`, `data`), healthchecks, and named volumes for shared infrastructure:
   - **PostgreSQL 16** (1 database per service: `stockpro_core`, `stockpro_procurement`, `stockpro_inventory`, `stockpro_billing`)
@@ -66,7 +70,7 @@ StockPro/
 - [ ] **Servlets + 3 Filters + 1 Listener:** security headers (`CSP`, `X-Content-Type-Options`, `X-Frame-Options`, `HSTS`), request logging, UTF-8 encoding, multipart file upload (`F-04`, MIME/size validation, outside web root).
 - [ ] **JSP / JSTL (Portail Interne):** zero scriptlets, `c:` & `fmt:` i18n (FR/EN), at least 1 custom `.tag`, shared layout, CSRF tokens (`S-09`), XSS escaping (`S-10`).
 - [ ] **JAX-RS (`/api/v1`):** OpenAPI/Swagger docs, DTOs only (no exposed JPA entities), `ExceptionMapper`.
-- [ ] **WebSocket:** authenticated real-time supervision (`F-28`), warehouse chat (`F-29`), and alerts.
+- [ ] **WebSocket:** authenticated notifications and alerts (F-26, RM-05).
 - [ ] **JMS (MDB + Producers):** publish domain events to topic, consume counts/anomalies from queue, configure DLQ.
 - [ ] **Reporting & Exports (`F-30`–`F-32`):** KPIs + PDF (delivery notes, labels) & Excel exports.
 

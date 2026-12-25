@@ -1,0 +1,8 @@
+# Run from the repository root against a running WildFly standalone-full server.
+if (outcome != success) of /deployment=postgresql.jar:read-resource
+    deploy backend/target/drivers/postgresql.jar
+end-if
+if (outcome != success) of /subsystem=datasources/data-source=StockProDS:read-resource
+    /subsystem=datasources/data-source=StockProDS:add(jndi-name=java:jboss/datasources/StockProDS,driver-name=postgresql.jar,connection-url="${env.STOCKPRO_DB_URL}",user-name="${env.STOCKPRO_DB_USER}",password="${env.STOCKPRO_DB_PASSWORD}",max-pool-size=10,enabled=true)
+end-if
+/subsystem=datasources/data-source=StockProDS:test-connection-in-pool
