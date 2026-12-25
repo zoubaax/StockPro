@@ -97,7 +97,8 @@ StockPro/
 
 - [ ] **`douane-soap`:** Standalone JAX-WS SOAP service container returning customs duties/taxes by nomenclature & origin, with WSDL delivered.
 - [ ] **`notification-svc`:** Consumes JMS/RabbitMQ events (`F-25`), persists notification history in **MongoDB** (`F-27`), sends emails via **MailHog** (`F-26`), simulates SMS, and pushes real-time notifications.
-- [ ] **`procurement-svc`:** Suppliers, purchase catalogs, purchase orders, delivery tracking (`F-15`–`F-18`), and restock alerts (`RM-04`: below reorder point → purchase proposal; block expired DLUO lots).
+- [x] **`procurement-svc` (`F-15`):** Suppliers and purchase catalogs.
+- [ ] **`procurement-svc`:** Purchase orders, delivery tracking (`F-16`–`F-18`), and restock alerts (`RM-04`: below reorder point → purchase proposal; block expired DLUO lots).
 - [ ] **`inventory-svc`:** Async cycle count & anomaly ingestion (`F-19`), lifecycle `DECLAREE → EN_VERIFICATION → CORRIGEE/REJETEE → CLOTUREE` (`F-20`), critical variance > 2% & cold-zone temperature alerts < 1 min (`RM-05`).
 - [ ] **`billing-service`:** Monthly automated billing (`F-22`), PDF invoices & payments (`F-24`), JAX-WS client calling `douane-soap` with **Resilience4j** circuit breaker & `EN_ATTENTE_DOUANE` fallback (`RM-03`, `F-23`).
 

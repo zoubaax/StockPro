@@ -9,6 +9,7 @@ import Orders from './orders/Orders'
 import Waves from './orders/Waves'
 import Packing from './orders/Packing'
 import Shipments from './orders/Shipments'
+import Suppliers from './procurement/Suppliers'
 import Locations from './catalog/Locations'
 import './App.css'
 import './workspace.css'
@@ -96,7 +97,7 @@ function Overview({ session, refresh, access }) {
           <ul>{role.areas.map(area => <li key={area}>{area}</li>)}</ul>
         </section>
         <section className="panel"><h2>{role.scope}</h2>
-          {overview.assignments.length > 0
+          {overview.role === 'ACHETEUR' ? <p>Open Suppliers to manage contacts and purchase prices.</p> : overview.assignments.length > 0
             ? <ul>{overview.assignments.map((name, i) => <li key={i}>{name}</li>)}</ul>
             : <p>{counts.length ? 'This overview includes all registered warehouses and clients.'
               : 'There are no operational records available for this role yet.'}</p>}
@@ -114,6 +115,7 @@ const icons = {
   Packing: 'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M8 5l9 5',
   'Picking waves': 'M9 5h11v16H4V5h3m1-2h8v4H8z M8 12l2 2 5-5 M8 17h8',
   'Outbound orders': 'M3 4h18v16H3z M12 16V8m-4 4 4-4 4 4',
+  Suppliers: 'M3 10v11h18V10M2 10l3-7h14l3 7M2 10h20M9 21v-7h6v7',
   Locations: 'M3 21V7l9-5 9 5v14H3Zm4 0V10h10v11M7 14h10M7 17h10',
   'My access': 'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM3 22a9 8 0 0 1 18 0',
 }
@@ -129,6 +131,7 @@ function Dashboard({ session, refresh }) {
   if (['CHEF_ENTREPOT', 'PREPARATEUR'].includes(role)) pages.push('Picking waves', 'Packing')
   if (role === 'CLIENT') pages.push('Outbound orders')
   if (['CHEF_ENTREPOT', 'CLIENT'].includes(role)) pages.push('Shipments')
+  if (role === 'ACHETEUR') pages.push('Suppliers')
   pages.push('My access')
 
   function navigate(next) {
@@ -159,6 +162,7 @@ function Dashboard({ session, refresh }) {
         page === 'Packing' ? <Packing role={role} /> :
         page === 'Picking waves' ? <Waves role={role} /> :
         page === 'Outbound orders' ? <Orders /> :
+        page === 'Suppliers' ? <Suppliers /> :
         page === 'Locations' ? <Locations role={role} /> :
           <Overview session={session} refresh={refresh} access={page === 'My access'} />}
     </main>

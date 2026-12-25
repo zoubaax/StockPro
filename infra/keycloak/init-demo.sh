@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/../.."
-docker compose up -d --wait postgres keycloak mailhog
+docker compose up -d --wait postgres keycloak mailhog procurement-db
 {
     echo "SELECT to_regclass('public.client') IS NULL AS need_core, to_regclass('public.utilisateur') IS NULL AS need_users \\gset"
     echo '\if :need_core'

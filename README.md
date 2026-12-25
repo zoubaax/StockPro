@@ -4,13 +4,14 @@ Warehouse management project for a three-person team. This first setup runs the 
 
 ## Local development
 
-Use JDK 21, Node.js 22.12+ with npm, Docker Compose and WildFly 31+ with the full profile.
+Use JDK 21, Python 3.10+, Node.js 22.12+ with npm, Docker Compose and WildFly 31+ with the full profile.
 
 Run these commands from the project root. On a new checkout the first script creates the ignored `.env` file. It preserves existing passwords and adds missing local secrets.
 
 ```sh
 infra/keycloak/init-env.sh
 infra/keycloak/init-demo.sh
+python3 infra/keycloak/init-procurement.py
 (cd frontend && npm ci)
 (cd backend && ./mvnw clean verify)
 ```
@@ -18,6 +19,23 @@ infra/keycloak/init-demo.sh
 The second script starts PostgreSQL at 127.0.0.1:5433 and Keycloak at localhost:8180, initializes V1 and V2 if missing, applies the V3 history view, V4 receiving schema, V5 outbound orders, V6 reservations, V7 waitlist, V8 dock schedule, V9 picking waves, V10 packing and V11 shipments, and links seven demo users to their Keycloak subjects. Run it only on the local demonstration database. The local volumes persist after Compose stops. A repeat run keeps existing accounts and assignments. The scripts are for bootstrapping the demo, not general schema upgrades.
 
 Maven runs the React production build and packages the frontend and REST API together in `backend/target/stockpro.war`. The JDBC driver is staged under `backend/target/drivers`. Integration tests start a disposable PostgreSQL 16 container with independent credentials and a random port. Use `./mvnw test` inside backend for unit tests only.
+
+## Suppliers and purchase catalogs (F-15)
+
+Use the demo setup above, including the Keycloak bootstrap. On an existing checkout run `infra/keycloak/init-env.sh` again to add the procurement password, then `docker compose up -d --wait procurement-db keycloak` and `python3 infra/keycloak/init-procurement.py`. The Python script can be repeated on a local demo realm. Windows users can use `python` instead of `python3`.
+
+Start the service in a separate terminal with JDK 21. From PowerShell run `.\procurement-svc\run.ps1`. For a POSIX shell use the following commands from the project root.
+
+```sh
+export $(grep -E '^(STOCKPRO_PROCUREMENT_DB_PASSWORD|STOCKPRO_OIDC_ISSUER|STOCKPRO_OIDC_CLIENT_ID)=' .env)
+(cd backend && ./mvnw -f ../procurement-svc/pom.xml spring-boot:run)
+```
+
+Check `http://127.0.0.1:8092/actuator/health` for status `UP`. Start WildFly as described below. Sign in as `acheteur` (password in `DEMO_ACHETEUR`), open **Suppliers**, add a supplier and choose **Catalog → Add item**. Enter the supplier SKU, description, unit price (MAD, EUR or USD), minimum quantity and lead time in days. Linking an active StockPro article is optional. Use **Edit → Status** to archive or restore records. Archived suppliers keep their catalog in read-only mode.
+
+WildFly enforces the linked `ACHETEUR` identity on `/api/v1/procurement` and obtains a Keycloak client credentials token server-side. The Spring service validates the issuer, signature, token lifetime, audience `procurement-svc`, authorized client and client role `catalog.manage`. Only the core service account receives this role. No technical token is sent to the browser. WildFly uses `STOCKPRO_PROCUREMENT_URL` (default `http://127.0.0.1:8092`). The service uses `STOCKPRO_PROCUREMENT_DB_URL` (default `jdbc:postgresql://127.0.0.1:5434/stockpro_procurement`) and initializes its own schema on startup.
+
+Run `(cd backend && ./mvnw -f ../procurement-svc/pom.xml verify)` for service tests. On a **disposable** deployment with both databases, demo users and both applications, run `python3 infra/keycloak/check-procurement.py --disposable-env /path/to/test.env`. The integration check creates suppliers, prices and an article. The test configuration uses the same keys as the login checks.
 
 ## WildFly in IntelliJ
 

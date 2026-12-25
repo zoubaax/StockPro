@@ -1,0 +1,67 @@
+"""Configure local Keycloak client credentials for the WildFly procurement adapter."""
+import json
+import os
+from pathlib import Path
+from urllib.parse import urlencode, urlsplit
+from urllib.request import Request, ProxyHandler, build_opener
+
+ROOT = Path(__file__).resolve().parents[2]
+env = dict(line.split("=", 1) for line in (ROOT / ".env").read_text().splitlines()
+           if "=" in line and not line.startswith("#"))
+env.update(os.environ)
+issuer = urlsplit(env["STOCKPRO_OIDC_ISSUER"])
+if (issuer.hostname not in ("localhost", "127.0.0.1") or issuer.scheme != "http"
+        or issuer.path != "/realms/stockpro"):
+    raise SystemExit("This bootstrap is for the local stockpro demo realm only.")
+base = "http://" + issuer.hostname + ":" + str(issuer.port)
+http = build_opener(ProxyHandler({}))
+
+
+def token(realm, **fields):
+    request = Request(base + "/realms/" + realm + "/protocol/openid-connect/token",
+                      data=urlencode(fields).encode())
+    with http.open(request, timeout=15) as response:
+        return json.load(response)["access_token"]
+
+
+def main():
+    admin = token("master", client_id="admin-cli", grant_type="password", username="localadmin",
+                  password=env["KC_ADMIN_PASSWORD"])
+
+    def call(path, method="GET", body=None):
+        request = Request(base + "/admin/realms/stockpro/" + path, method=method,
+                          headers={"Authorization": "Bearer " + admin, "Content-Type": "application/json"},
+                          data=None if body is None else json.dumps(body).encode())
+        with http.open(request, timeout=15) as response:
+            raw = response.read()
+            return json.loads(raw) if raw else None
+
+    def client(name):
+        return next((c for c in call("clients?" + urlencode({"clientId": name})) if c["clientId"] == name), None)
+
+    core = client(env["STOCKPRO_OIDC_CLIENT_ID"])
+    if not core:
+        raise SystemExit("Import the StockPro realm first.")
+    if not core.get("serviceAccountsEnabled"):
+        call("clients/" + core["id"], "PUT", {"serviceAccountsEnabled": True})
+    service = "procurement-svc"
+    if not client(service):
+        call("clients", "POST", {"clientId": service, "protocol": "openid-connect", "enabled": True,
+                                 "bearerOnly": True, "standardFlowEnabled": False,
+                                 "directAccessGrantsEnabled": False})
+    resource = client(service)["id"]
+    roles = "clients/" + resource + "/roles"
+    name = "catalog.manage"
+    if name not in {r["name"] for r in call(roles)}:
+        call(roles, "POST", {"name": name})
+    account = call("clients/" + core["id"] + "/service-account-user")
+    mapping = "users/" + account["id"] + "/role-mappings/clients/" + resource
+    if name not in {r["name"] for r in call(mapping)}:
+        call(mapping, "POST", [call(roles + "/" + name)])
+    token("stockpro", grant_type="client_credentials", client_id=core["clientId"],
+          client_secret=env["STOCKPRO_OIDC_SECRET"])
+    print("StockPro service account and procurement-svc catalog.manage role configured.")
+
+
+if __name__ == "__main__":
+    main()

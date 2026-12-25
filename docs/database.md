@@ -219,3 +219,11 @@ A blocked order stays in `COLIS_BLOQUE` until every blocked parcel has a manager
 The manager’s `POST /api/v1/shipments/{order}/depart` locks the order, checks warehouse assignment, requires `COLISEE` and rechecks that the shipment has parcels and none are held. The insert and transition to `EXPEDIEE` commit together. Duplicate submissions return HTTP 409. Picking already updated the balances, so shipping creates no stock movement.
 
 `GET /api/v1/shipments/ready` is restricted to the manager’s warehouses. `GET /api/v1/shipments?page=0&q=...` returns departures for the current client or managed warehouses. The client order summary preserves packing alerts and adds the shipment details.
+
+### Suppliers and purchase catalogs (F-15)
+
+The [procurement schema](../procurement-svc/src/main/resources/schema.sql) belongs to the Spring service in the separate PostgreSQL database `stockpro_procurement`. Each supplier has a unique normalized code. Each catalog SKU is unique within its supplier, including archived rows. Prices use `numeric(14,4)` and are returned as decimal strings. Minimum quantity is positive and lead time may be zero. Writes use a version predicate. Creating or updating an offer locks the supplier for share until commit to prevent a concurrent archive from bypassing the active check.
+
+WildFly exposes `GET` and `POST` on `/api/v1/procurement/suppliers` and `/api/v1/procurement/suppliers/{supplier}/offers`. Append `/{id}` for a full `PUT` with the last known version. Set `active=false` to archive. Lists support `q`, `active` and a zero-based `page` of ten records. Conflicting identifiers or stale edits produce HTTP 409.
+
+The optional article link stores a core identifier plus a reference and client name captured by WildFly from an active article at save time. Search via `GET /api/v1/procurement/articles?q=...&page=0`. No cross-database join or stock update is required. Core edits do not rewrite historical snapshots. Remove or replace a link to an archived article before saving again.
