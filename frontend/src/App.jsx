@@ -81,7 +81,7 @@ function Overview({ session, refresh, access, pages, navigate }) {
   if (!role) return <Welcome status="forbidden" refresh={refresh} />
   const counts = Object.keys(metrics).filter(key => Object.hasOwn(overview.counts, key))
   const shortcuts = pages.filter(name => !['Overview', 'My access'].includes(name))
-  const activityAvailable = overview.role === 'ADMIN' ||
+  const activityAvailable = overview.role === 'ADMIN' || overview.role === 'ACHETEUR' ||
     (overview.role === 'CLIENT' && identity.clientId != null) ||
     (['CHEF_ENTREPOT', 'PREPARATEUR'].includes(overview.role) && identity.warehouseIds?.length > 0)
   const scopeTitle = overview.role === 'CLIENT' ? 'Organization' :
@@ -115,7 +115,7 @@ function Overview({ session, refresh, access, pages, navigate }) {
             <strong>{shortcuts.length}</strong><small>Tools available in this workspace</small></article>
         </>}
       </section>
-      {activityAvailable && <DashboardChart />}
+      {activityAvailable && <DashboardChart role={overview.role} />}
       <div className="overview-grid">
         <section className="panel scope-panel">
           <div className="section-heading"><div><span className="section-kicker">Access scope</span><h2>{scopeTitle}</h2></div>

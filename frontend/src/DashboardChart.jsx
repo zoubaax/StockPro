@@ -32,28 +32,34 @@ function hourLabel(value) {
   return new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 }
 
+function dayLabel(value) {
+  return new Date(`${value}T12:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' })
+}
+
 function countLabel(value) {
   return new Intl.NumberFormat().format(value)
 }
 
-function ChartCard({ points, title, subtitle, unit, refresh }) {
+function ChartCard({ points, title, subtitle, unit, refresh, daily = false }) {
   const maximum = axisMaximum(Math.max(0, ...points.flatMap(point => [point.current, point.previous])))
   const ticks = Array.from({ length: 5 }, (_, index) => maximum * index / 4)
-  const xTicks = [0, 4, 8, 12, 16, 20, 23].filter(index => index < points.length)
+  const xTicks = (daily ? [0, 2, 4, 6, 8, 10, 13] : [0, 4, 8, 12, 16, 20, 23]).filter(index => index < points.length)
+  const formatLabel = point => daily ? dayLabel(point.date) : hourLabel(point.at)
+  const period = daily ? '14 days' : '24 hours'
   return <section className="panel activity-chart">
     <div className="chart-heading">
       <div><span className="section-kicker">Activity</span><h2>{title}</h2><p>{subtitle}</p></div>
       <button className="chart-refresh" onClick={refresh} aria-label={`Refresh ${title}`}>↻</button>
     </div>
     <div className="chart-legend">
-      <span><i className="legend-current" />Current 24 hours</span>
-      <span><i className="legend-previous" />Previous 24 hours</span>
+      <span><i className="legend-current" />Current {period}</span>
+      <span><i className="legend-previous" />Previous {period}</span>
     </div>
     <div className="chart-viewport">
       <svg className="activity-chart-svg" viewBox={`0 0 ${width} ${height}`} role="img"
-        aria-label={`${title}, hourly values compared with the previous 24-hour period`}>
+        aria-label={`${title}, ${daily ? 'daily' : 'hourly'} values compared with the prior ${period}`}>
         <title>{title}</title>
-        <desc>Solid blue shows the current period. Dotted gray shows the previous 24-hour period.</desc>
+        <desc>Solid blue shows current values. Dotted gray shows the previous period.</desc>
         {ticks.map((tick, index) => {
           const y = yAt(tick, maximum)
           return <g key={index}>
@@ -69,24 +75,29 @@ function ChartCard({ points, title, subtitle, unit, refresh }) {
           <path d={seriesPath(points, 'current', maximum)} className="chart-line chart-line-current" />
           {points.map((point, index) => <g key={point.at}>
             <circle cx={xAt(index, points.length)} cy={yAt(point.current, maximum)} r="3.2" className="chart-point-current">
-              <title>{hourLabel(point.at)}: {point.current} {unit.toLowerCase()}</title>
+            <title>{formatLabel(point)}: {point.current} {unit.toLowerCase()}</title>
             </circle>
             <circle cx={xAt(index, points.length)} cy={yAt(point.previous, maximum)} r="2.5" className="chart-point-previous">
-              <title>Previous period, {hourLabel(point.at)}: {point.previous} {unit.toLowerCase()}</title>
+            <title>Previous period, {formatLabel(point)}: {point.previous} {unit.toLowerCase()}</title>
             </circle>
           </g>)}
         </>}
         {xTicks.map(index => <text key={index} x={xAt(index, points.length)} y={height - 13}
-          textAnchor="middle" className="chart-axis-label">{hourLabel(points[index].at)}</text>)}
+          textAnchor="middle" className="chart-axis-label">{formatLabel(points[index])}</text>)}
       </svg>
     </div>
   </section>
 }
 
-export default function DashboardChart() {
-  const query = useQuery('me/dashboard/activity')
+export default function DashboardChart({ role }) {
+  const buyer = role === 'ACHETEUR'
+  const query = useQuery(buyer ? 'procurement/purchase-orders/activity' : 'me/dashboard/activity')
   if (query.error) return <section className="panel activity-chart"><Status query={query} /></section>
   if (!query.data) return <section className="panel activity-chart activity-loading"><Status query={query} /></section>
+  if (buyer) return <div className="dashboard-charts single-chart">
+    <ChartCard points={query.data.purchases} title="Purchase orders · last 14 days"
+      subtitle="Daily orders compared with the previous 14-day period" unit="Orders" refresh={query.reload} daily />
+  </div>
   return <div className="dashboard-charts">
     <ChartCard points={query.data.orders} title="Outbound orders · last 24 hours"
       subtitle="Hourly order volume compared with the previous period" unit="Orders" refresh={query.reload} />

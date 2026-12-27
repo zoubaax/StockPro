@@ -132,6 +132,12 @@ public class ProcurementResource {
         return callPurchaseOrders(query, "GET", null);
     }
 
+    @GET @Path("purchase-orders/activity")
+    public Response purchaseOrderActivity() {
+        access.current();
+        return callPurchaseOrders("/activity", "GET", null);
+    }
+
     @GET @Path("purchase-orders/{id}")
     public Response purchaseOrder(@PathParam("id") long id) {
         access.current();

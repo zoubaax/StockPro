@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +41,8 @@ public class PurchaseOrderController {
     record DeliveryLine(long purchaseOrderLineId, String sku, int quantity) {}
     record Detail(Order order, List<Line> lines, List<Delivery> deliveries) {}
     record Page<T>(List<T> items, boolean more) {}
+    record DailyPoint(LocalDate date, long current, long previous) {}
+    record PurchaseActivity(List<DailyPoint> purchases) {}
 
     record LineInput(@Positive long offerId, @Positive int quantity) {}
     record CreateInput(@Positive long supplierId, @NotEmpty @Size(max = 50) List<@Valid LineInput> lines) {}
@@ -67,6 +70,23 @@ public class PurchaseOrderController {
                 """).param("status", status).param("q", q.strip()).param("offset", 10L * page)
                 .query(Order.class).list();
         return new Page<>(rows.stream().limit(10).toList(), rows.size() > 10);
+    }
+
+    @GetMapping("/activity")
+    PurchaseActivity activity() {
+        LocalDate today = db.sql("select current_date").query(LocalDate.class).single();
+        LocalDate firstDay = today.minusDays(27);
+        var rows = db.sql("""
+                select placed_at as day,count(*) as total from purchase_order
+                where placed_at between :first and :last group by placed_at order by placed_at
+                """).param("first", firstDay).param("last", today).query(DayCount.class).list();
+        Map<LocalDate, Long> counts = new HashMap<>();
+        rows.forEach(row -> counts.put(row.day, row.total));
+        var points = java.util.stream.IntStream.range(0, 14).mapToObj(index -> {
+            LocalDate date = today.minusDays(13L - index);
+            return new DailyPoint(date, counts.getOrDefault(date, 0L), counts.getOrDefault(date.minusDays(14), 0L));
+        }).toList();
+        return new PurchaseActivity(points);
     }
 
     @PostMapping
@@ -192,6 +212,7 @@ public class PurchaseOrderController {
                          String articleReference, String clientName, BigDecimal unitPrice, String currency,
                          int minQuantity, int leadDays) {}
     record DeliveryHead(long id, String reference, LocalDate receivedAt) {}
+    record DayCount(LocalDate day, long total) {}
 
     private ResponseStatusException invalid() {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Check the supplier offers and quantities.");

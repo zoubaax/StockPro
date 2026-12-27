@@ -14,6 +14,11 @@ import org.springframework.security.web.SecurityFilterChain;
 
 @SpringBootApplication
 public class ProcurementApplication {
+    private static final String[] PROCUREMENT_API_PATHS = {
+            "/api/v1/suppliers", "/api/v1/suppliers/**",
+            "/api/v1/purchase-orders", "/api/v1/purchase-orders/**"
+    };
+
     public static void main(String[] args) {
         SpringApplication.run(ProcurementApplication.class, args);
     }
@@ -24,7 +29,7 @@ public class ProcurementApplication {
                 .csrf(csrf -> csrf.disable()) // Bearer tokens only. Browser sessions terminate at WildFly.
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health").permitAll()
-                        .requestMatchers("/api/v1/suppliers", "/api/v1/suppliers/**").hasAuthority("catalog.manage")
+                        .requestMatchers(PROCUREMENT_API_PATHS).hasAuthority("catalog.manage")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(token -> {
                     Map<String, Object> resources = token.getClaim("resource_access");
