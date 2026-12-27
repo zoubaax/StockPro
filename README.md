@@ -64,6 +64,10 @@ WildFly validates the signed-in warehouse role and scope, derives the expected s
 
 ADMIN and CHEF_ENTREPOT users can open **Anomaly review** to filter and review reported issues in their authorized warehouse scope. The workflow permits `DECLAREE → EN_VERIFICATION → CORRIGEE/REJETEE → CLOTUREE`; every transition requires a note and records its actor and timestamp. Version checks reject stale updates, and the history remains available after closure.
 
+## Inventory alerts (F-21)
+
+Open **Inventory alerts** as ADMIN, CHEF_ENTREPOT or PREPARATEUR. Managers set minimum and maximum Celsius limits for each zone that contains `FROID` locations. Temperature readings posted through the authenticated inventory API are checked and any out-of-range reading is stored as an alert immediately. Cycle counts generate an alert when the absolute variance is greater than 2% of expected quantity; a non-zero count against an expected zero is treated as critical. Alert history is filtered to the caller’s warehouse assignments. The current screen supports authenticated reading entry; physical sensor connectivity and push delivery through `notification-svc` remain future integrations.
+
 ## WildFly in IntelliJ
 
 1. Import `backend/pom.xml` as Maven with JDK 21. Create a local WildFly run configuration using `standalone-full.xml`. Prefer a dedicated server configuration for this project.

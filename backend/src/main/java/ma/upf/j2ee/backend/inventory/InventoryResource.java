@@ -22,10 +22,12 @@ import jakarta.ws.rs.core.Context;
 import ma.upf.j2ee.backend.catalog.CatalogException;
 import ma.upf.j2ee.backend.audit.AuditInterceptor;
 import ma.upf.j2ee.backend.domain.Entrepot;
+import ma.upf.j2ee.backend.domain.TypeEmplacement;
 import ma.upf.j2ee.backend.security.AccessService;
 import ma.upf.j2ee.backend.security.OidcConfig;
 import java.io.StringReader;
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import java.net.URLEncoder;
@@ -57,6 +59,12 @@ public class InventoryResource {
     public record WarehouseOption(long id, String code, String name) {}
     public record LocationOption(long id, String code, String zone, String aisle) {}
     public record ArticleOption(long id, String reference, String designation) {}
+    public record ColdZone(long id, long warehouseId, String warehouseCode, String code) {}
+    public record ThresholdInput(@NotNull @DecimalMin("-100.00") @DecimalMax("100.00") BigDecimal minimumCelsius,
+            @NotNull @DecimalMin("-100.00") @DecimalMax("100.00") BigDecimal maximumCelsius) {}
+    public record TemperatureInput(@NotNull UUID eventId, @Positive long zoneId,
+            @NotNull @DecimalMin("-100.00") @DecimalMax("100.00") BigDecimal temperatureCelsius,
+            @NotNull Instant observedAt) {}
 
     @PostConstruct
     void start() {
@@ -142,6 +150,82 @@ public class InventoryResource {
                 .add("actorSub", security.getUserPrincipal().getName()).add("observedAt", input.observedAt().toString()).build());
     }
 
+    @GET @Path("cold-zones")
+    public List<ColdZone> coldZones() {
+        var caller = access.current();
+        if (!caller.roles().contains("ADMIN") && caller.warehouseIds().isEmpty()) return List.of();
+        var query = em.createQuery("""
+                select distinct z.id,e.id,e.code,z.code from Zone z join z.entrepot e join z.allees a join a.emplacements p
+                where p.typeEmplacement=:type
+                """ + (caller.roles().contains("ADMIN") ? " order by e.code,z.code" : " and e.id in :ids order by e.code,z.code"), Object[].class)
+                .setParameter("type", TypeEmplacement.FROID);
+        if (!caller.roles().contains("ADMIN")) query.setParameter("ids", caller.warehouseIds());
+        return query.getResultList().stream().map(row -> new ColdZone((Long) row[0], (Long) row[1], (String) row[2], (String) row[3])).toList();
+    }
+
+    @GET @Path("cold-zones/thresholds")
+    public Response thresholds() {
+        var caller = access.current();
+        if (!caller.roles().contains("ADMIN") && caller.warehouseIds().isEmpty())
+            return Response.ok("[]").type("application/json").build();
+        return forward(scopedPath("cold-zones/thresholds"), "GET", null);
+    }
+
+    @PUT @Path("cold-zones/{zoneId}/threshold")
+    @RolesAllowed({"ADMIN", "CHEF_ENTREPOT"})
+    public Response threshold(@PathParam("zoneId") long zoneId, @Valid ThresholdInput input) {
+        ColdZone zone = coldZone(zoneId);
+        if (input.minimumCelsius().compareTo(input.maximumCelsius()) >= 0)
+            throw new CatalogException(400, "Minimum temperature must be below maximum.");
+        JsonObject body = Json.createObjectBuilder().add("warehouseId", zone.warehouseId())
+                .add("minimumCelsius", input.minimumCelsius()).add("maximumCelsius", input.maximumCelsius())
+                .add("actorSub", security.getUserPrincipal().getName()).build();
+        return forward("cold-zones/" + zoneId + "/threshold", "PUT", body);
+    }
+
+    @POST @Path("temperatures")
+    @RolesAllowed({"ADMIN", "CHEF_ENTREPOT", "PREPARATEUR"})
+    public Response temperature(@Valid TemperatureInput input) {
+        ColdZone zone = coldZone(input.zoneId());
+        JsonObject body = Json.createObjectBuilder().add("eventId", input.eventId().toString())
+                .add("warehouseId", zone.warehouseId()).add("zoneId", zone.id())
+                .add("temperatureCelsius", input.temperatureCelsius()).add("actorSub", security.getUserPrincipal().getName())
+                .add("observedAt", input.observedAt().toString()).build();
+        return forward("temperatures", "POST", body);
+    }
+
+    @GET @Path("alerts")
+    public Response alerts(@QueryParam("page") @DefaultValue("0") int page, @QueryParam("size") @DefaultValue("50") int size) {
+        if (page < 0 || size < 1 || size > 100) throw new CatalogException(400, "Invalid alert filter.");
+        var caller = access.current();
+        if (!caller.roles().contains("ADMIN") && caller.warehouseIds().isEmpty())
+            return Response.ok("[]").type("application/json").build();
+        String path = scopedPath("alerts");
+        return forward(path + (path.contains("?") ? "&" : "?") + "page=" + page + "&size=" + size, "GET", null);
+    }
+
+    private ColdZone coldZone(long zoneId) {
+        var caller = access.current();
+        var rows = em.createQuery("""
+                select distinct z.id,e.id,e.code,z.code from Zone z join z.entrepot e join z.allees a join a.emplacements p
+                where z.id=:zone and p.typeEmplacement=:type
+                """ + (caller.roles().contains("ADMIN") ? "" : " and e.id in :ids"), Object[].class)
+                .setParameter("zone", zoneId).setParameter("type", TypeEmplacement.FROID);
+        if (!caller.roles().contains("ADMIN")) {
+            if (caller.warehouseIds().isEmpty()) throw new CatalogException(403, "You are not assigned to this warehouse.");
+            rows.setParameter("ids", caller.warehouseIds());
+        }
+        return rows.setMaxResults(1).getResultList().stream()
+                .map(row -> new ColdZone((Long) row[0], (Long) row[1], (String) row[2], (String) row[3])).findFirst()
+                .orElseThrow(() -> new CatalogException(404, "Cold zone not found in your warehouse scope."));
+    }
+
+    private String scopedPath(String path) {
+        var caller = access.current();
+        if (caller.roles().contains("ADMIN")) return path;
+        return path + "?warehouseIds=" + encode(caller.warehouseIds().stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
+    }
+
     @GET @Path("anomalies")
     public Response anomalies(@QueryParam("status") @DefaultValue("") String status,
             @QueryParam("q") @DefaultValue("") String q, @QueryParam("page") @DefaultValue("0") int page,
@@ -203,7 +287,9 @@ public class InventoryResource {
     private Response forward(String path, String method, JsonObject body) {
         try (var response = "GET".equals(method)
                 ? client.target(baseUrl + "/" + path).request("application/json").header("Authorization", "Bearer " + serviceToken()).get()
-                : client.target(baseUrl + "/" + path).request("application/json").header("Authorization", "Bearer " + serviceToken()).post(Entity.json(body.toString()))) {
+                : "PUT".equals(method)
+                    ? client.target(baseUrl + "/" + path).request("application/json").header("Authorization", "Bearer " + serviceToken()).put(Entity.json(body.toString()))
+                    : client.target(baseUrl + "/" + path).request("application/json").header("Authorization", "Bearer " + serviceToken()).post(Entity.json(body.toString()))) {
             int status = response.getStatus();
             if (status == 401) renewAt = Instant.EPOCH;
             if (status != 200 && status != 202 && status != 400 && status != 404 && status != 409)

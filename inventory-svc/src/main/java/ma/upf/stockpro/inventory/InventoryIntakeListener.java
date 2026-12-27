@@ -27,7 +27,7 @@ public class InventoryIntakeListener {
     }
 
     private void saveCount(JsonNode event) {
-        db.sql("""
+        int inserted = db.sql("""
                 insert into cycle_count(event_id,warehouse_id,location_id,article_id,expected_quantity,
                     counted_quantity,actor_sub,observed_at)
                 values(:event,:warehouse,:location,:article,:expected,:counted,:actor,:observed)
@@ -37,6 +37,21 @@ public class InventoryIntakeListener {
                 .param("article", event.path("articleId").asLong()).param("expected", event.path("expectedQuantity").asInt())
                 .param("counted", event.path("countedQuantity").asInt()).param("actor", event.path("actorSub").asText())
                 .param("observed", Instant.parse(event.path("observedAt").asText())).update();
+        int expected = event.path("expectedQuantity").asInt();
+        int counted = event.path("countedQuantity").asInt();
+        long difference = Math.abs((long) counted - expected);
+        boolean critical = expected == 0 ? difference > 0 : difference / (double) expected > 0.02;
+        if (inserted == 1 && critical) {
+            String variance = expected == 0 ? "undefined (expected quantity was zero)"
+                    : String.format(java.util.Locale.ROOT, "%.2f%%", 100.0 * difference / expected);
+            String summary = "Cycle count variance " + variance + ": expected " + expected + ", counted " + counted + ".";
+            db.sql("""
+                    insert into inventory_alert(alert_type,source_event_id,warehouse_id,summary,observed_at)
+                    values('CRITICAL_VARIANCE',:event,:warehouse,:summary,:observed) on conflict do nothing
+                    """).param("event", UUID.fromString(event.path("eventId").asText()))
+                    .param("warehouse", event.path("warehouseId").asLong()).param("summary", summary)
+                    .param("observed", Instant.parse(event.path("observedAt").asText())).update();
+        }
     }
 
     private void saveAnomaly(JsonNode event) {

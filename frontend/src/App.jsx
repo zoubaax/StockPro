@@ -17,6 +17,7 @@ import Administration from './admin/Administration'
 import Delegations from './admin/Delegations'
 import InventoryIntake from './inventory/InventoryIntake'
 import AnomalyReview from './inventory/AnomalyReview'
+import InventoryAlerts from './inventory/InventoryAlerts'
 import DashboardChart from './DashboardChart'
 import Locations from './catalog/Locations'
 import './App.css'
@@ -85,6 +86,7 @@ const pageNotes = {
   Delegations: 'Grant temporary warehouse access',
   Inventory: 'Queue cycle counts and stock anomalies',
   'Anomaly review': 'Track issue decisions and resolution history',
+  'Inventory alerts': 'Monitor count variances and cold storage',
 }
 
 function Overview({ session, refresh, access, pages, navigate }) {
@@ -174,6 +176,7 @@ const icons = {
   Delegations: 'M16 3h5v5 M4 20 21 3 M8 3H3v5m18 8v5h-5 M3 8l5 5',
   Inventory: 'M3 4h18v16H3z M7 8h4v4H7z M14 8h3 M14 12h3 M7 16h10',
   'Anomaly review': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v6m0 4h.01',
+  'Inventory alerts': 'M12 3v10m0 4h.01 M5.1 20h13.8L12 4 5.1 20Z',
   Locations: 'M3 21V7l9-5 9 5v14H3Zm4 0V10h10v11M7 14h10M7 17h10',
   'My access': 'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM3 22a9 8 0 0 1 18 0',
 }
@@ -187,6 +190,7 @@ function Dashboard({ session, refresh }) {
   if (['ADMIN', 'CHEF_ENTREPOT'].includes(role)) pages.push('Locations')
   if (role === 'CHEF_ENTREPOT') pages.push('Delegations')
   if (['ADMIN', 'CHEF_ENTREPOT', 'PREPARATEUR'].includes(role)) pages.push('Inventory')
+  if (['ADMIN', 'CHEF_ENTREPOT', 'PREPARATEUR'].includes(role)) pages.push('Inventory alerts')
   if (['ADMIN', 'CHEF_ENTREPOT'].includes(role)) pages.push('Anomaly review')
   if (['ADMIN', 'CHEF_ENTREPOT', 'PREPARATEUR'].includes(role)) pages.push('Receptions')
   if (['CHEF_ENTREPOT', 'PREPARATEUR'].includes(role)) pages.push('Picking waves', 'Packing')
@@ -237,6 +241,7 @@ function Dashboard({ session, refresh }) {
         page === 'Delegations' ? <Delegations /> :
         page === 'Inventory' ? <InventoryIntake /> :
         page === 'Anomaly review' ? <AnomalyReview /> :
+        page === 'Inventory alerts' ? <InventoryAlerts role={role} /> :
         page === 'Locations' ? <Locations role={role} /> :
           <Overview session={session} refresh={refresh} access={page === 'My access'} pages={pages} navigate={navigate} />}
     </main>
