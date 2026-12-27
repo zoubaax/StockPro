@@ -18,11 +18,17 @@ import ma.upf.j2ee.backend.catalog.Catalog.Page;
 import ma.upf.j2ee.backend.catalog.CatalogException;
 import ma.upf.j2ee.backend.security.AccessService;
 import ma.upf.j2ee.backend.security.OidcConfig;
+import ma.upf.j2ee.backend.domain.TypeEmplacement;
 
 import java.io.StringReader;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.concurrent.TimeUnit;
 
 @Stateless
@@ -42,6 +48,7 @@ public class ProcurementResource {
     private Client client;
     private String suppliersUrl;
     private String purchaseOrdersUrl;
+    private String replenishmentOffersUrl;
     private String token;
     private Instant renewAt = Instant.EPOCH;
 
@@ -51,6 +58,7 @@ public class ProcurementResource {
                 + "/api/v1";
         suppliersUrl = serviceUrl + "/suppliers";
         purchaseOrdersUrl = serviceUrl + "/purchase-orders";
+        replenishmentOffersUrl = serviceUrl + "/replenishment/offers";
         client = ClientBuilder.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS).build();
     }
 
@@ -60,6 +68,48 @@ public class ProcurementResource {
     }
 
     public record ArticleChoice(Long id, String reference, String designation, String clientName) {}
+    public record ReplenishmentOffer(long offerId, long supplierId, String supplierName, String sku,
+                                     String designation, BigDecimal unitPrice, String currency,
+                                     int minQuantity, int leadDays) {}
+    public record ReplenishmentAlert(long articleId, String reference, String designation, String clientName,
+                                     int available, int reorderPoint, int shortage, List<ReplenishmentOffer> offers) {}
+
+    @GET @Path("replenishment")
+    public List<ReplenishmentAlert> replenishment() {
+        access.current();
+        var raw = em.createQuery("""
+                select a.id, a.reference, a.designation, a.client.raisonSociale, a.seuilReapprovisionnement,
+                       coalesce(sum(case when s.id is not null and l.dluo is not null and l.dluo < :today then 0
+                           when s.id is not null and (s.emplacement.bloque = true or
+                               s.emplacement.type = :customsHold) then 0
+                           else (s.quantite - s.reservee) end), 0)
+                from Article a left join a.lots l left join l.stocks s
+                where a.archiveLe is null and a.seuilReapprovisionnement > 0
+                group by a.id, a.reference, a.designation, a.client.raisonSociale, a.seuilReapprovisionnement
+                having coalesce(sum(case when s.id is not null and l.dluo is not null and l.dluo < :today then 0
+                           when s.id is not null and (s.emplacement.bloque = true or
+                               s.emplacement.type = :customsHold) then 0
+                           else (s.quantite - s.reservee) end), 0) < a.seuilReapprovisionnement
+                order by a.reference
+                """, Object[].class).setParameter("today", LocalDate.now())
+                .setParameter("customsHold", TypeEmplacement.SOUS_DOUANE).getResultList();
+        if (raw.isEmpty()) return List.of();
+        var ids = raw.stream().map(row -> (Long) row[0]).toList();
+        String query = "?articleIds=" + ids.stream().map(String::valueOf).collect(Collectors.joining(","));
+        JsonArray offerArray = callReplenishment(query);
+        var offers = offerArray.stream().map(JsonValue::asJsonObject).collect(Collectors.groupingBy(
+                o -> o.getJsonNumber("articleId").longValueExact(), Collectors.mapping(o -> new ReplenishmentOffer(
+                        o.getJsonNumber("offerId").longValueExact(), o.getJsonNumber("supplierId").longValueExact(),
+                        o.getString("supplierName"), o.getString("sku"), o.getString("designation"),
+                        o.getJsonNumber("unitPrice").bigDecimalValue(), o.getString("currency"),
+                        o.getInt("minQuantity"), o.getInt("leadDays")), Collectors.toList())));
+        return raw.stream().map(row -> {
+            int available = ((Number) row[5]).intValue();
+            int threshold = ((Number) row[4]).intValue();
+            return new ReplenishmentAlert((Long) row[0], (String) row[1], (String) row[2], (String) row[3],
+                    available, threshold, threshold - available, offers.getOrDefault((Long) row[0], List.of()));
+        }).toList();
+    }
 
     @GET @Path("articles")
     public Page<ArticleChoice> articles(@QueryParam("q") @DefaultValue("") String q, @QueryParam("page") int page) {
@@ -174,6 +224,18 @@ public class ProcurementResource {
         } catch (ProcessingException | JsonException ex) {
             throw unavailable();
         }
+    }
+
+    private JsonArray callReplenishment(String path) {
+        try (var response = client.target(replenishmentOffersUrl + path).request("application/json")
+                .header("Authorization", "Bearer " + serviceToken()).get()) {
+            int status = response.getStatus();
+            if (status == 401) renewAt = Instant.EPOCH;
+            if (status != 200) throw unavailable();
+            try (var reader = Json.createReader(new StringReader(response.readEntity(String.class)))) {
+                return reader.readArray();
+            }
+        } catch (ProcessingException | JsonException ex) { throw unavailable(); }
     }
 
     private Response save(String path, String method, JsonObject body, boolean offer) {

@@ -10,6 +10,7 @@ function ArticleEditor({ item, mode, clients, done }) {
     body.expiry ||= null
     body.origin ||= null
     if (!adding) {
+      body.reorderPoint = Number(body.reorderPoint || 0)
       body.clientId = item.clientId ?? Number(body.clientId)
       body.lotId = item.lotId
       body.lotVersion = item.lotVersion
@@ -32,6 +33,7 @@ function ArticleEditor({ item, mode, clients, done }) {
       {['lengthMm', 'widthMm', 'heightMm', 'weightG'].map((key, index) =>
         <Field key={key} name={key} label={['Length (mm)', 'Width (mm)', 'Height (mm)', 'Weight (g)'][index]}
           value={item[key]} type="number" />)}
+      <Field name="reorderPoint" label="Reorder point (units)" value={item.reorderPoint ?? 0} type="number" min={0} />
     </>}
     <Field name="lot" label="Lot number" value={adding ? '' : item.lot} maxLength={80} />
     <Field name="expiry" label="Expiry (DLUO)" value={adding ? '' : item.expiry} optional type="date" />
@@ -113,11 +115,11 @@ export default function Articles({ role }) {
       <Status query={query} />
       {query.data?.items.length === 0 && <p>No articles match this search.</p>}
       {query.data?.items.length > 0 && <div className="scroll"><table>
-        <thead><tr>{['Article', 'Client', 'Lot / expiry', 'Location', 'On hand', 'Reserved', 'Available', 'Actions'].map(t => <th key={t}>{t}</th>)}</tr></thead>
+        <thead><tr>{['Article', 'Client', 'Lot / expiry', 'Location', 'On hand', 'Reserved', 'Available', 'Reorder point', 'Actions'].map(t => <th key={t}>{t}</th>)}</tr></thead>
         <tbody>{query.data.items.map((row, index) => <tr key={index}>
           <td><strong>{row.reference}</strong><small>{row.designation}</small></td>
           <td>{row.client}</td><td>{row.lot || '—'}<small>{row.expiry}</small></td>
-          <td>{row.location || '—'}</td><td>{row.quantity}</td><td>{row.reserved}</td><td>{row.quantity - row.reserved}</td>
+          <td>{row.location || '—'}</td><td>{row.quantity}</td><td>{row.reserved}</td><td>{row.quantity - row.reserved}</td><td>{row.reorderPoint}</td>
           <td><div className="buttons">{['History', ...(role !== 'CHEF_ENTREPOT' ? ['Documents'] : []),
             ...(admin && !row.archived ? ['Edit', 'Add lot', 'Archive'] : [])].map(action =>
             <button key={action} onClick={() => setModal({ mode: action, item: row })}>{action}</button>)}</div></td>

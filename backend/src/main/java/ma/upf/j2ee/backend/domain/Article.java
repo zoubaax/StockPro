@@ -47,7 +47,16 @@ public class Article extends EntiteVersionnee {
     @Column(name = "archive_le")
     private Instant archiveLe;
 
+    @Min(0)
+    @Column(name = "seuil_reapprovisionnement", nullable = false)
+    private int seuilReapprovisionnement;
+
     protected Article() {}
+
+    public Article(Client client, FamilleArticle famille, String reference, String designation,
+            Dimensions dimensions, long poidsG, String classeDanger) {
+        this(client, famille, reference, designation, dimensions, poidsG, classeDanger, 0);
+    }
 
     public Article(Client client,
             FamilleArticle famille,
@@ -55,19 +64,21 @@ public class Article extends EntiteVersionnee {
             String designation,
             Dimensions dimensions,
             long poidsG,
-            String classeDanger) {
+            String classeDanger, int seuilReapprovisionnement) {
         this.client = client;
         this.famille = famille;
-        modifier(reference, designation, dimensions, poidsG, classeDanger);
+        modifier(reference, designation, dimensions, poidsG, classeDanger, seuilReapprovisionnement);
         client.ajouterArticle(this);
     }
 
-    public void modifier(String reference, String designation, Dimensions dimensions, long poidsG, String classeDanger) {
+    public void modifier(String reference, String designation, Dimensions dimensions, long poidsG, String classeDanger,
+                         int seuilReapprovisionnement) {
         this.reference = reference;
         this.designation = designation;
         this.dimensions = dimensions;
         this.poidsG = poidsG;
         this.classeDanger = classeDanger;
+        this.seuilReapprovisionnement = seuilReapprovisionnement;
     }
 
     public Client getClient() {
@@ -101,6 +112,8 @@ public class Article extends EntiteVersionnee {
     public Instant getArchiveLe() {
         return archiveLe;
     }
+
+    public int getSeuilReapprovisionnement() { return seuilReapprovisionnement; }
 
     @OneToMany(mappedBy = "article")
     private List<Lot> lots = new ArrayList<>();

@@ -15,7 +15,7 @@ public final class Catalog {
             @NotBlank @Size(max=200) String designation, @Positive int lengthMm, @Positive int widthMm,
             @Positive int heightMm, @Positive long weightG, @Size(max=32) String hazard,
             @NotBlank @Size(max=80) String lot, LocalDate expiry, @Size(max=2) String origin,
-            Long version, Long lotId, Long lotVersion) {}
+            Long version, Long lotId, Long lotVersion, @Min(0) int reorderPoint) {}
 
     public record LotInput(@NotBlank @Size(max=80) String lot, LocalDate expiry,
                            @Size(max=2) String origin, @NotNull Long version) {}
@@ -23,7 +23,7 @@ public final class Catalog {
     public record Row(long id, long clientId, String client, String reference, String designation,
             int lengthMm, int widthMm, int heightMm, long weightG, String hazard, long version,
             Long lotId, String lot, LocalDate expiry, String origin, Long lotVersion, String location,
-            int quantity, int reserved, boolean archived) {}
+            int quantity, int reserved, boolean archived, int reorderPoint) {}
 
     public record Filter(String reference, Long client, String lot, String location, LocalDate expiry,
                          Integer quantity, boolean archived, int page, int size) {}

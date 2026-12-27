@@ -16,7 +16,8 @@ import org.springframework.security.web.SecurityFilterChain;
 public class ProcurementApplication {
     private static final String[] PROCUREMENT_API_PATHS = {
             "/api/v1/suppliers", "/api/v1/suppliers/**",
-            "/api/v1/purchase-orders", "/api/v1/purchase-orders/**"
+            "/api/v1/purchase-orders", "/api/v1/purchase-orders/**",
+            "/api/v1/replenishment/**"
     };
 
     public static void main(String[] args) {

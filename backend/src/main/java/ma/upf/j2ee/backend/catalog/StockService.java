@@ -75,6 +75,6 @@ public class StockService {
                 a.getClasseDanger(), a.getVersion(), l == null ? null : l.getId(), l == null ? null : l.getNumero(),
                 l == null ? null : l.getDluo(), l == null ? null : l.getOrigine(), l == null ? null : l.getVersion(),
                 location == null ? null : location.getCode(), s == null ? 0 : s.getQuantite(),
-                s == null ? 0 : s.getReservee(), a.getArchiveLe() != null);
+                s == null ? 0 : s.getReservee(), a.getArchiveLe() != null, a.getSeuilReapprovisionnement());
     }
 }

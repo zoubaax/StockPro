@@ -11,6 +11,7 @@ import Packing from './orders/Packing'
 import Shipments from './orders/Shipments'
 import Suppliers from './procurement/Suppliers'
 import PurchaseOrders from './procurement/PurchaseOrders'
+import Replenishment from './procurement/Replenishment'
 import DashboardChart from './DashboardChart'
 import Locations from './catalog/Locations'
 import './App.css'
@@ -73,6 +74,7 @@ const pageNotes = {
   Articles: 'Search stock, lots and documents', Locations: 'Review warehouse layout', Receptions: 'Inspect arrivals and putaway',
   'Picking waves': 'Coordinate warehouse picks', Packing: 'Review parcels and packing checks', Shipments: 'Track departures and delivery documents',
   'Outbound orders': 'Manage reservations and orders', Suppliers: 'Manage supplier catalogues', 'Purchase orders': 'Place orders and track deliveries',
+  Replenishment: 'Review low stock and supplier proposals',
 }
 
 function Overview({ session, refresh, access, pages, navigate }) {
@@ -156,6 +158,7 @@ const icons = {
   'Outbound orders': 'M3 4h18v16H3z M12 16V8m-4 4 4-4 4 4',
   Suppliers: 'M3 10v11h18V10M2 10l3-7h14l3 7M2 10h20M9 21v-7h6v7',
   'Purchase orders': 'M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h5',
+  Replenishment: 'M12 3v18 M3 12h18 M5 5l14 14 M19 5 5 19',
   Locations: 'M3 21V7l9-5 9 5v14H3Zm4 0V10h10v11M7 14h10M7 17h10',
   'My access': 'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM3 22a9 8 0 0 1 18 0',
 }
@@ -171,7 +174,7 @@ function Dashboard({ session, refresh }) {
   if (['CHEF_ENTREPOT', 'PREPARATEUR'].includes(role)) pages.push('Picking waves', 'Packing')
   if (role === 'CLIENT') pages.push('Outbound orders')
   if (['CHEF_ENTREPOT', 'CLIENT'].includes(role)) pages.push('Shipments')
-  if (role === 'ACHETEUR') pages.push('Suppliers', 'Purchase orders')
+  if (role === 'ACHETEUR') pages.push('Suppliers', 'Purchase orders', 'Replenishment')
   pages.push('My access')
 
   function navigate(next) {
@@ -209,6 +212,7 @@ function Dashboard({ session, refresh }) {
         page === 'Outbound orders' ? <Orders /> :
         page === 'Suppliers' ? <Suppliers /> :
         page === 'Purchase orders' ? <PurchaseOrders /> :
+        page === 'Replenishment' ? <Replenishment /> :
         page === 'Locations' ? <Locations role={role} /> :
           <Overview session={session} refresh={refresh} access={page === 'My access'} pages={pages} navigate={navigate} />}
     </main>

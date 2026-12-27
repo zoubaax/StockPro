@@ -33,7 +33,7 @@ public class ArticleService {
         require(client != null, "Unknown client.");
         checkReference(input, null);
         var article = new Article(client, null, input.reference().strip(), input.designation().strip(),
-                dimensions(input), input.weightG(), input.hazard());
+                dimensions(input), input.weightG(), input.hazard(), input.reorderPoint());
         em.persist(article);
         em.persist(new Lot(article, input.lot().strip(), input.expiry(), input.origin()));
         return article.getId();
@@ -53,7 +53,7 @@ public class ArticleService {
             throw new CatalogException(409, "Empty the stock before changing physical dimensions or weight.");
         }
         article.modifier(input.reference().strip(), input.designation().strip(), dimensions(input),
-                input.weightG(), input.hazard());
+                input.weightG(), input.hazard(), input.reorderPoint());
         lot.modifier(input.lot().strip(), input.expiry(), input.origin());
     }
 
