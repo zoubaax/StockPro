@@ -68,6 +68,18 @@ ADMIN and CHEF_ENTREPOT users can open **Anomaly review** to filter and review r
 
 Open **Inventory alerts** as ADMIN, CHEF_ENTREPOT or PREPARATEUR. Managers set minimum and maximum Celsius limits for each zone that contains `FROID` locations. Temperature readings posted through the authenticated inventory API are checked and any out-of-range reading is stored as an alert immediately. Cycle counts generate an alert when the absolute variance is greater than 2% of expected quantity; a non-zero count against an expected zero is treated as critical. Alert history is filtered to the caller’s warehouse assignments. The current screen supports authenticated reading entry; physical sensor connectivity and push delivery through `notification-svc` remain future integrations.
 
+## Billing and customs (F-22–F-24)
+
+Run `infra/keycloak/init-env.sh` and `python3 infra/keycloak/init-procurement.py` to add the billing database password and the core-to-billing service role. Start the isolated database, customs SOAP simulator and billing service with:
+
+```sh
+docker compose up -d --build --wait billing-db douane-soap billing-service
+```
+
+The customs WSDL is served at `http://127.0.0.1:8085/services/customs?wsdl`; the quote operation accepts a 6–10 digit tariff code, ISO alpha-2 origin and declared value in MAD. The duty schedule is demonstration data, clearly returned with `simulated=true`, and must not be used for actual customs declarations.
+
+COMPTABLE users add or pause approved recurring monthly charges per client and can generate a period’s invoices. The billing service also runs an idempotent monthly generation job. CLIENT users see their own invoices, payment records and downloadable PDFs. Payments store an amount and reference; no external payment processor is connected. TRANSITAIRE users can submit customs cases. If SOAP is unavailable, the case remains `EN_ATTENTE_DOUANE` and retries through a Resilience4j circuit breaker. Successful customs quotes are included in the client’s invoice for that month. The core refreshes unpaid invoice counts from billing before an outbound order is prepared or submitted.
+
 ## WildFly in IntelliJ
 
 1. Import `backend/pom.xml` as Maven with JDK 21. Create a local WildFly run configuration using `standalone-full.xml`. Prefer a dedicated server configuration for this project.

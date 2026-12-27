@@ -1,0 +1,19 @@
+.billing-page > .panel,.billing-panel {margin-bottom:18px}
+.billing-generate {display:flex; justify-content:space-between; align-items:end; gap:24px; margin-bottom:18px}
+.billing-generate h2 {margin:5px 0}
+.billing-generate p {margin:5px 0; color:#667085}
+.billing-generate .editor {min-width:260px; max-width:320px}
+.billing-panel .editor {display:grid; grid-template-columns:repeat(3,minmax(150px,1fr)); align-items:end; gap:12px}
+.billing-panel .editor button {grid-column:1/-1; justify-self:start}
+.invoice-actions {display:flex; gap:7px}
+.invoice-status {display:inline-flex; padding:5px 8px; border-radius:999px; background:#eef1f5; font-size:12px; font-weight:650}
+.invoice-status.paid {background:#e8f5eb; color:#22653b}
+.invoice-status.overdue {background:#fff0ef; color:#9b332b}
+.invoice-status.partially_paid {background:#fff1e8; color:#9b4a16}
+.invoice-detail {padding:16px 18px; border-left:3px solid #d8e0e8; background:#f8fafb}
+.invoice-detail h3 {margin:10px 0}
+.invoice-detail ul {list-style:none; padding:0; margin:0}
+.invoice-detail li {display:flex; justify-content:space-between; gap:18px; padding:7px 0; border-bottom:1px solid #e6eaf0}
+.invoice-detail .editor {display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin-top:16px}
+.invoice-detail .editor button {margin:0}
+@media(max-width:760px) {.billing-generate {align-items:stretch; flex-direction:column}.billing-generate .editor {max-width:none}.billing-panel .editor {grid-template-columns:1fr}}

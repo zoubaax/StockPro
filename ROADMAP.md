@@ -96,7 +96,7 @@ StockPro/
 
 **Goal:** Build the external Douane SOAP service and the 4 Spring Boot 3 microservices with isolated databases.
 
-- [ ] **`douane-soap`:** Standalone JAX-WS SOAP service container returning customs duties/taxes by nomenclature & origin, with WSDL delivered.
+- [x] **`douane-soap`:** Standalone JAX-WS SOAP service container returning demonstration customs duties/taxes by nomenclature & origin, with a generated WSDL.
 - [ ] **`notification-svc`:** Consumes JMS/RabbitMQ events (`F-25`), persists notification history in **MongoDB** (`F-27`), sends emails via **MailHog** (`F-26`), simulates SMS, and pushes real-time notifications.
 - [x] **`procurement-svc` (`F-15`):** Suppliers and purchase catalogs.
 - [x] **`procurement-svc`:** Purchase orders and supplier delivery tracking (`F-16`), plus purchase history and actual supplier lead times (`F-18`).
@@ -104,7 +104,8 @@ StockPro/
 - [x] **`inventory-svc`:** Async cycle count & anomaly intake (`F-19`) through persistent JMS with an isolated PostgreSQL database and core-role-protected submission paths.
 - [x] **`inventory-svc`:** Anomaly lifecycle `DECLAREE → EN_VERIFICATION → CORRIGEE/REJETEE → CLOTUREE` (`F-20`) with versioned transitions, warehouse-scoped review, required notes, and append-only transition history.
 - [x] **`inventory-svc`:** Critical cycle-count variance detection above 2%, per-cold-zone temperature limits, immediate out-of-range reading alerts and a warehouse-scoped alert history (`F-21`, `RM-05`).
-- [ ] **`billing-service`:** Monthly automated billing (`F-22`), PDF invoices & payments (`F-24`), JAX-WS client calling `douane-soap` with **Resilience4j** circuit breaker & `EN_ATTENTE_DOUANE` fallback (`RM-03`, `F-23`).
+- [x] **`billing-service`:** Monthly automated invoices from accountant-managed recurring charges, client invoice PDFs and recorded payments (`F-22`, `F-24`); JAX-WS customs client, Resilience4j circuit breaker and retryable `EN_ATTENTE_DOUANE` cases (`F-23`).
+- [ ] **Billing integration:** Connect customs cases to actual goods/stock holds and import outcomes. Rates in `douane-soap` are demonstration values; confirm the official fee schedule before operational use.
 
 ---
 

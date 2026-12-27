@@ -1,4 +1,55 @@
 services:
+  billing-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: stockpro_billing
+      POSTGRES_USER: billing
+      POSTGRES_PASSWORD: ${STOCKPRO_BILLING_DB_PASSWORD:?Run infra/keycloak/init-env.sh}
+    ports:
+      - "127.0.0.1:5436:5432"
+    volumes:
+      - billing-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U billing -d stockpro_billing"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [data]
+
+  douane-soap:
+    build: ./douane-soap
+    environment:
+      CUSTOMS_SOAP_PORT: 8085
+      CUSTOMS_SOAP_BIND_HOST: 0.0.0.0
+      CUSTOMS_SOAP_PATH: /services/customs
+      CUSTOMS_SOAP_PUBLISHED_URL: http://localhost:8085/services/customs
+    ports:
+      - "127.0.0.1:8085:8085"
+    networks: [data]
+
+  billing-service:
+    build: ./billing-service
+    environment:
+      STOCKPRO_BILLING_PORT: 8094
+      STOCKPRO_BILLING_DB_URL: jdbc:postgresql://billing-db:5432/stockpro_billing
+      STOCKPRO_BILLING_DB_USER: billing
+      STOCKPRO_BILLING_DB_PASSWORD: ${STOCKPRO_BILLING_DB_PASSWORD:?Run infra/keycloak/init-env.sh}
+      STOCKPRO_OIDC_ISSUER: ${STOCKPRO_OIDC_ISSUER:?Run infra/keycloak/init-env.sh}
+      STOCKPRO_OIDC_JWK_SET_URI: http://keycloak:8080/realms/stockpro/protocol/openid-connect/certs
+      STOCKPRO_OIDC_ACCEPTED_ISSUERS: ${STOCKPRO_OIDC_ISSUER},http://keycloak:8080/realms/stockpro
+      STOCKPRO_OIDC_CLIENT_ID: ${STOCKPRO_OIDC_CLIENT_ID:?Run infra/keycloak/init-env.sh}
+      STOCKPRO_CUSTOMS_URL: http://douane-soap:8085/services/customs
+    ports:
+      - "127.0.0.1:8094:8094"
+    depends_on:
+      billing-db:
+        condition: service_healthy
+      douane-soap:
+        condition: service_started
+      keycloak:
+        condition: service_healthy
+    networks: [data]
+
   mailhog:
     image: mailhog/mailhog:v1.0.1
     ports:
@@ -99,6 +150,7 @@ services:
       start_period: 45s
 
 volumes:
+  billing-data:
   keycloak-data:
   core-data:
   procurement-data:

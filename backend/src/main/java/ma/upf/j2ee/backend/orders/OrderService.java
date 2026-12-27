@@ -12,6 +12,7 @@ import ma.upf.j2ee.backend.catalog.Catalog.Page;
 import ma.upf.j2ee.backend.catalog.CatalogException;
 import ma.upf.j2ee.backend.domain.*;
 import ma.upf.j2ee.backend.security.*;
+import ma.upf.j2ee.backend.billing.BillingStatusClient;
 
 import java.util.*;
 import java.util.function.Function;
@@ -25,6 +26,7 @@ import static ma.upf.j2ee.backend.orders.Orders.*;
 @TransactionAttribute(TransactionAttributeType.REQUIRED)
 public class OrderService {
     @EJB private AccessService access;
+    @EJB private BillingStatusClient billing;
     @PersistenceContext private EntityManager em;
 
     private AccessService.Identity owner() {
@@ -136,10 +138,7 @@ public class OrderService {
     }
 
     private void checkBilling(long clientId) {
-        var rows = em.createNativeQuery("select factures_impayees from solde_client where client_id = ?1 for share")
-                .setParameter(1, clientId).getResultList();
-        if (rows.isEmpty()) throw new CatalogException(409, "Billing status is unavailable. Contact support.");
-        if (((Number) rows.get(0)).intValue() > 2) {
+        if (billing.refresh(clientId) > 2) {
             throw new CatalogException(409, "Ordering is blocked while more than two invoices remain unpaid.");
         }
     }

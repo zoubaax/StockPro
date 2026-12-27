@@ -71,6 +71,19 @@ def main():
     inventory_mapping = "users/" + account["id"] + "/role-mappings/clients/" + inventory_resource
     if inventory_role not in {r["name"] for r in call(inventory_mapping)}:
         call(inventory_mapping, "POST", [call(inventory_roles + "/" + inventory_role)])
+    billing = "billing-service"
+    if not client(billing):
+        call("clients", "POST", {"clientId": billing, "protocol": "openid-connect", "enabled": True,
+                                  "bearerOnly": True, "standardFlowEnabled": False,
+                                  "directAccessGrantsEnabled": False})
+    billing_resource = client(billing)["id"]
+    billing_roles = "clients/" + billing_resource + "/roles"
+    billing_role = "billing.manage"
+    if billing_role not in {r["name"] for r in call(billing_roles)}:
+        call(billing_roles, "POST", {"name": billing_role})
+    billing_mapping = "users/" + account["id"] + "/role-mappings/clients/" + billing_resource
+    if billing_role not in {r["name"] for r in call(billing_mapping)}:
+        call(billing_mapping, "POST", [call(billing_roles + "/" + billing_role)])
     management = client("realm-management")
     if not management:
         raise SystemExit("Keycloak realm-management client not found.")
@@ -84,7 +97,7 @@ def main():
             call(admin_mapping, "POST", [management_roles[role_name]])
     token("stockpro", grant_type="client_credentials", client_id=core["clientId"],
           client_secret=env["STOCKPRO_OIDC_SECRET"])
-    print("StockPro server client has admin, procurement and inventory service roles configured.")
+    print("StockPro server client has admin, procurement, inventory and billing service roles configured.")
 
 
 if __name__ == "__main__":
