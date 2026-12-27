@@ -1,0 +1,17 @@
+.anomaly-filters {display:flex; align-items:end; gap:14px; margin:20px 0}
+.anomaly-filters label {min-width:220px; max-width:420px; flex:1}
+.anomaly-table-wrap {overflow-x:auto; border:1px solid var(--line); border-radius:12px; background:#fff}
+.anomaly-table-wrap table {min-width:850px}
+.anomaly-table-wrap td {vertical-align:top; max-width:350px; overflow-wrap:anywhere}
+.anomaly-badge {display:inline-flex; padding:5px 9px; border-radius:999px; background:#eef1f5; color:#354052; font-size:12px; font-weight:650; white-space:nowrap}
+.anomaly-badge.declaree {background:#fff1e8; color:#9b4a16}
+.anomaly-badge.en_verification {background:#e9f2ff; color:#2459a6}
+.anomaly-badge.corrigee {background:#e8f5eb; color:#22653b}
+.anomaly-badge.rejetee {background:#fff0ef; color:#9b332b}
+.anomaly-badge.cloturee {background:#eef1f5; color:#586174}
+.anomaly-editor {margin-top:22px}
+.anomaly-editor h3 {margin-top:26px}
+.anomaly-history {list-style:none; margin:0; padding:0; display:grid; gap:10px}
+.anomaly-history li {display:grid; gap:5px; border-left:3px solid var(--line); padding:10px 14px; background:#f8fafb; border-radius:0 9px 9px 0}
+.anomaly-history small {color:#667085}
+@media (max-width:600px) {.anomaly-filters {align-items:stretch; flex-direction:column}.anomaly-filters label {max-width:none}}

@@ -102,7 +102,8 @@ StockPro/
 - [x] **`procurement-svc`:** Purchase orders and supplier delivery tracking (`F-16`), plus purchase history and actual supplier lead times (`F-18`).
 - [x] **`procurement-svc`:** Replenishment alerts and proposals (`F-17`, `RM-04`): article reorder points, valid available-stock calculation, linked active supplier offers and one-click purchase orders. Expired, blocked and customs-hold stock is excluded from availability.
 - [x] **`inventory-svc`:** Async cycle count & anomaly intake (`F-19`) through persistent JMS with an isolated PostgreSQL database and core-role-protected submission paths.
-- [ ] **`inventory-svc`:** Anomaly lifecycle `DECLAREE → EN_VERIFICATION → CORRIGEE/REJETEE → CLOTUREE` (`F-20`), critical variance > 2% & cold-zone temperature alerts < 1 min (`F-21`, `RM-05`).
+- [x] **`inventory-svc`:** Anomaly lifecycle `DECLAREE → EN_VERIFICATION → CORRIGEE/REJETEE → CLOTUREE` (`F-20`) with versioned transitions, warehouse-scoped review, required notes, and append-only transition history.
+- [ ] **`inventory-svc`:** Critical variance > 2% & cold-zone temperature alerts < 1 min (`F-21`, `RM-05`).
 - [ ] **`billing-service`:** Monthly automated billing (`F-22`), PDF invoices & payments (`F-24`), JAX-WS client calling `douane-soap` with **Resilience4j** circuit breaker & `EN_ATTENTE_DOUANE` fallback (`RM-03`, `F-23`).
 
 ---

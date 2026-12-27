@@ -28,6 +28,8 @@ import java.io.StringReader;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 
 @Stateless
@@ -138,6 +140,76 @@ public class InventoryResource {
                 .add("articleId", input.articleId() == null ? JsonValue.NULL : Json.createValue(input.articleId()))
                 .add("type", input.type()).add("description", input.description().strip())
                 .add("actorSub", security.getUserPrincipal().getName()).add("observedAt", input.observedAt().toString()).build());
+    }
+
+    @GET @Path("anomalies")
+    public Response anomalies(@QueryParam("status") @DefaultValue("") String status,
+            @QueryParam("q") @DefaultValue("") String q, @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("25") int size) {
+        var caller = access.current();
+        if (q.length() > 120 || page < 0 || size < 1 || size > 100) throw new CatalogException(400, "Invalid anomaly filter.");
+        String query = "?status=" + encode(status) + "&q=" + encode(q) + "&page=" + page + "&size=" + size;
+        if (!caller.roles().contains("ADMIN")) {
+            if (caller.warehouseIds().isEmpty()) return Response.ok("{\"items\":[],\"more\":false}").type("application/json").build();
+            query += "&warehouseIds=" + encode(caller.warehouseIds().stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
+        }
+        return forward("anomalies" + query, "GET", null);
+    }
+
+    @GET @Path("anomalies/{id}")
+    public Response anomalyDetail(@PathParam("id") UUID id) {
+        return scopedAnomaly(id, "");
+    }
+
+    @GET @Path("anomalies/{id}/history")
+    public Response anomalyHistory(@PathParam("id") UUID id) {
+        return scopedAnomaly(id, "/history");
+    }
+
+    @POST @Path("anomalies/{id}/transitions")
+    @RolesAllowed({"ADMIN", "CHEF_ENTREPOT"})
+    public Response transition(@PathParam("id") UUID id, @Valid TransitionInput input) {
+        var caller = access.current();
+        ensureScopedAnomaly(id, caller);
+        JsonObject body = Json.createObjectBuilder().add("version", input.version()).add("status", input.status())
+                .add("note", input.note().strip()).add("actorSub", security.getUserPrincipal().getName()).build();
+        return forward("anomalies/" + id + "/transitions", "POST", body);
+    }
+
+    public record TransitionInput(@Min(0) long version,
+            @NotBlank @Pattern(regexp="EN_VERIFICATION|CORRIGEE|REJETEE|CLOTUREE") String status,
+            @NotBlank @Size(max=500) String note) {}
+
+    private Response scopedAnomaly(UUID id, String suffix) {
+        var caller = access.current();
+        ensureScopedAnomaly(id, caller);
+        return forward("anomalies/" + id + suffix, "GET", null);
+    }
+
+    private void ensureScopedAnomaly(UUID id, AccessService.Identity caller) {
+        Response result = forward("anomalies/" + id, "GET", null);
+        try (result) {
+            if (result.getStatus() == 404) throw new CatalogException(404, "Anomaly not found.");
+            if (result.getStatus() != 200) throw unavailable();
+            try (var reader = Json.createReader(new StringReader(result.readEntity(String.class)))) {
+                long warehouseId = reader.readObject().getJsonNumber("warehouseId").longValue();
+                authorizeWarehouse(caller, warehouseId);
+            }
+        } catch (JsonException ex) { throw unavailable(); }
+    }
+
+    private String encode(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8); }
+
+    private Response forward(String path, String method, JsonObject body) {
+        try (var response = "GET".equals(method)
+                ? client.target(baseUrl + "/" + path).request("application/json").header("Authorization", "Bearer " + serviceToken()).get()
+                : client.target(baseUrl + "/" + path).request("application/json").header("Authorization", "Bearer " + serviceToken()).post(Entity.json(body.toString()))) {
+            int status = response.getStatus();
+            if (status == 401) renewAt = Instant.EPOCH;
+            if (status != 200 && status != 202 && status != 400 && status != 404 && status != 409)
+                throw unavailable();
+            return Response.status(status).type("application/json").entity(response.readEntity(String.class)).build();
+        } catch (ProcessingException | JsonException ex) { throw unavailable(); }
     }
 
     private void authorizeWarehouse(AccessService.Identity caller, long warehouseId) {

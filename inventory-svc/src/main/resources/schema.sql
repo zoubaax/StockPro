@@ -22,7 +22,26 @@ CREATE TABLE IF NOT EXISTS inventory_anomaly (
     actor_sub varchar(255) NOT NULL CHECK (length(trim(actor_sub)) > 0),
     observed_at timestamptz NOT NULL,
     received_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-    status varchar(32) NOT NULL DEFAULT 'DECLAREE' CHECK (status = 'DECLAREE')
+    status varchar(32) NOT NULL DEFAULT 'DECLAREE'
 );
+ALTER TABLE inventory_anomaly ADD COLUMN IF NOT EXISTS version bigint NOT NULL DEFAULT 0;
+ALTER TABLE inventory_anomaly ADD COLUMN IF NOT EXISTS updated_at timestamptz;
+ALTER TABLE inventory_anomaly ADD COLUMN IF NOT EXISTS resolution_note varchar(500);
+ALTER TABLE inventory_anomaly ADD COLUMN IF NOT EXISTS closed_by varchar(255);
+ALTER TABLE inventory_anomaly ADD COLUMN IF NOT EXISTS closed_at timestamptz;
+ALTER TABLE inventory_anomaly DROP CONSTRAINT IF EXISTS inventory_anomaly_status_check;
+ALTER TABLE inventory_anomaly ADD CONSTRAINT inventory_anomaly_status_check
+    CHECK (status IN ('DECLAREE','EN_VERIFICATION','CORRIGEE','REJETEE','CLOTUREE'));
 CREATE INDEX IF NOT EXISTS inventory_anomaly_location_time
     ON inventory_anomaly(warehouse_id, location_id, received_at DESC);
+
+CREATE TABLE IF NOT EXISTS anomaly_transition (
+    id bigserial PRIMARY KEY,
+    anomaly_id uuid NOT NULL REFERENCES inventory_anomaly(event_id),
+    from_status varchar(32) NOT NULL,
+    to_status varchar(32) NOT NULL,
+    actor_sub varchar(255) NOT NULL CHECK (length(trim(actor_sub)) > 0),
+    note varchar(500) NOT NULL CHECK (length(trim(note)) > 0),
+    occurred_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS anomaly_transition_history ON anomaly_transition(anomaly_id, occurred_at, id);

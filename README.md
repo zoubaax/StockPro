@@ -60,6 +60,10 @@ set +a
 
 WildFly validates the signed-in warehouse role and scope, derives the expected stock quantity, and forwards cycle counts and anomalies using its server-side service token. The inventory API acknowledges after queuing each event; an Artemis listener stores it idempotently in the inventory database. Use **Inventory** as ADMIN, CHEF_ENTREPOT or PREPARATEUR. Count and anomaly queue processing is separate from the F-20 anomaly review lifecycle.
 
+## Anomaly review (F-20)
+
+ADMIN and CHEF_ENTREPOT users can open **Anomaly review** to filter and review reported issues in their authorized warehouse scope. The workflow permits `DECLAREE → EN_VERIFICATION → CORRIGEE/REJETEE → CLOTUREE`; every transition requires a note and records its actor and timestamp. Version checks reject stale updates, and the history remains available after closure.
+
 ## WildFly in IntelliJ
 
 1. Import `backend/pom.xml` as Maven with JDK 21. Create a local WildFly run configuration using `standalone-full.xml`. Prefer a dedicated server configuration for this project.
