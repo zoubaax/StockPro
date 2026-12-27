@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.util.Set;
 import java.util.HashSet;
+import java.util.Collection;
 
 @Entity
 @Table(name = "utilisateur")
@@ -44,5 +45,11 @@ public class Utilisateur extends EntiteVersionnee {
 
     public void affecter(Entrepot entrepot) {
         entrepots.add(entrepot);
+    }
+
+    public void configurer(Client client, Collection<Entrepot> entrepots) {
+        this.client = client;
+        this.entrepots.clear();
+        this.entrepots.addAll(entrepots);
     }
 }

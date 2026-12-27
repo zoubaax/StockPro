@@ -69,7 +69,8 @@ StockPro/
 - [ ] Import the instructor-provided hazard compatibility data when available. Unlisted mixed classes require review.
 - [x] Shipment departure, carrier and tracking number, warehouse history and client tracking (`F-13`).
 - [x] A4 delivery notes and 100 × 150 mm parcel labels in PDF, including per-parcel QR codes (`F-14`).
-- [ ] Admin user, role and delegation management (`F-33`, `F-35`); F-34 audit log is implemented.
+- [x] Admin user, role, client and warehouse management (`F-33`).
+- [x] Temporary warehouse delegation between warehouse managers (`F-35`), with 1–30 day expiry, early revocation and access checks.
 - [x] `@Stateful` EJB for multi-step outbound orders, CLIENT-scoped REST and React wizard (`F-07`).
 - [ ] `@Singleton @Startup` for reference caches & dashboard aggregation.
 - [x] `@Schedule` Timer EJB for `RM-01` (24h reservation expiry and 4h waiting-list offer expiry).
@@ -100,7 +101,8 @@ StockPro/
 - [x] **`procurement-svc` (`F-15`):** Suppliers and purchase catalogs.
 - [x] **`procurement-svc`:** Purchase orders and supplier delivery tracking (`F-16`), plus purchase history and actual supplier lead times (`F-18`).
 - [x] **`procurement-svc`:** Replenishment alerts and proposals (`F-17`, `RM-04`): article reorder points, valid available-stock calculation, linked active supplier offers and one-click purchase orders. Expired, blocked and customs-hold stock is excluded from availability.
-- [ ] **`inventory-svc`:** Async cycle count & anomaly ingestion (`F-19`), lifecycle `DECLAREE → EN_VERIFICATION → CORRIGEE/REJETEE → CLOTUREE` (`F-20`), critical variance > 2% & cold-zone temperature alerts < 1 min (`RM-05`).
+- [x] **`inventory-svc`:** Async cycle count & anomaly intake (`F-19`) through persistent JMS with an isolated PostgreSQL database and core-role-protected submission paths.
+- [ ] **`inventory-svc`:** Anomaly lifecycle `DECLAREE → EN_VERIFICATION → CORRIGEE/REJETEE → CLOTUREE` (`F-20`), critical variance > 2% & cold-zone temperature alerts < 1 min (`F-21`, `RM-05`).
 - [ ] **`billing-service`:** Monthly automated billing (`F-22`), PDF invoices & payments (`F-24`), JAX-WS client calling `douane-soap` with **Resilience4j** circuit breaker & `EN_ATTENTE_DOUANE` fallback (`RM-03`, `F-23`).
 
 ---

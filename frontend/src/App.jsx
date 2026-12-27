@@ -13,6 +13,9 @@ import Suppliers from './procurement/Suppliers'
 import PurchaseOrders from './procurement/PurchaseOrders'
 import Replenishment from './procurement/Replenishment'
 import AuditLog from './admin/AuditLog'
+import Administration from './admin/Administration'
+import Delegations from './admin/Delegations'
+import InventoryIntake from './inventory/InventoryIntake'
 import DashboardChart from './DashboardChart'
 import Locations from './catalog/Locations'
 import './App.css'
@@ -77,6 +80,9 @@ const pageNotes = {
   'Outbound orders': 'Manage reservations and orders', Suppliers: 'Manage supplier catalogues', 'Purchase orders': 'Place orders and track deliveries',
   Replenishment: 'Review low stock and supplier proposals',
   'Audit log': 'Search and export administrative activity',
+  Administration: 'Manage users, roles, clients and warehouses',
+  Delegations: 'Grant temporary warehouse access',
+  Inventory: 'Queue cycle counts and stock anomalies',
 }
 
 function Overview({ session, refresh, access, pages, navigate }) {
@@ -162,6 +168,9 @@ const icons = {
   'Purchase orders': 'M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h5',
   Replenishment: 'M12 3v18 M3 12h18 M5 5l14 14 M19 5 5 19',
   'Audit log': 'M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5',
+  Administration: 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 8v6 M17 11h6',
+  Delegations: 'M16 3h5v5 M4 20 21 3 M8 3H3v5m18 8v5h-5 M3 8l5 5',
+  Inventory: 'M3 4h18v16H3z M7 8h4v4H7z M14 8h3 M14 12h3 M7 16h10',
   Locations: 'M3 21V7l9-5 9 5v14H3Zm4 0V10h10v11M7 14h10M7 17h10',
   'My access': 'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM3 22a9 8 0 0 1 18 0',
 }
@@ -173,12 +182,14 @@ function Dashboard({ session, refresh }) {
   const pages = ['Overview']
   if (['ADMIN', 'CHEF_ENTREPOT', 'CLIENT'].includes(role)) pages.push('Articles')
   if (['ADMIN', 'CHEF_ENTREPOT'].includes(role)) pages.push('Locations')
+  if (role === 'CHEF_ENTREPOT') pages.push('Delegations')
+  if (['ADMIN', 'CHEF_ENTREPOT', 'PREPARATEUR'].includes(role)) pages.push('Inventory')
   if (['ADMIN', 'CHEF_ENTREPOT', 'PREPARATEUR'].includes(role)) pages.push('Receptions')
   if (['CHEF_ENTREPOT', 'PREPARATEUR'].includes(role)) pages.push('Picking waves', 'Packing')
   if (role === 'CLIENT') pages.push('Outbound orders')
   if (['CHEF_ENTREPOT', 'CLIENT'].includes(role)) pages.push('Shipments')
   if (role === 'ACHETEUR') pages.push('Suppliers', 'Purchase orders', 'Replenishment')
-  if (role === 'ADMIN') pages.push('Audit log')
+  if (role === 'ADMIN') pages.push('Administration', 'Audit log')
   pages.push('My access')
 
   function navigate(next) {
@@ -218,6 +229,9 @@ function Dashboard({ session, refresh }) {
         page === 'Purchase orders' ? <PurchaseOrders /> :
         page === 'Replenishment' ? <Replenishment /> :
         page === 'Audit log' ? <AuditLog /> :
+        page === 'Administration' ? <Administration /> :
+        page === 'Delegations' ? <Delegations /> :
+        page === 'Inventory' ? <InventoryIntake /> :
         page === 'Locations' ? <Locations role={role} /> :
           <Overview session={session} refresh={refresh} access={page === 'My access'} pages={pages} navigate={navigate} />}
     </main>

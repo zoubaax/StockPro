@@ -58,9 +58,33 @@ def main():
     mapping = "users/" + account["id"] + "/role-mappings/clients/" + resource
     if name not in {r["name"] for r in call(mapping)}:
         call(mapping, "POST", [call(roles + "/" + name)])
+    inventory = "inventory-svc"
+    if not client(inventory):
+        call("clients", "POST", {"clientId": inventory, "protocol": "openid-connect", "enabled": True,
+                                   "bearerOnly": True, "standardFlowEnabled": False,
+                                   "directAccessGrantsEnabled": False})
+    inventory_resource = client(inventory)["id"]
+    inventory_roles = "clients/" + inventory_resource + "/roles"
+    inventory_role = "inventory.manage"
+    if inventory_role not in {r["name"] for r in call(inventory_roles)}:
+        call(inventory_roles, "POST", {"name": inventory_role})
+    inventory_mapping = "users/" + account["id"] + "/role-mappings/clients/" + inventory_resource
+    if inventory_role not in {r["name"] for r in call(inventory_mapping)}:
+        call(inventory_mapping, "POST", [call(inventory_roles + "/" + inventory_role)])
+    management = client("realm-management")
+    if not management:
+        raise SystemExit("Keycloak realm-management client not found.")
+    management_roles = {r["name"]: r for r in call("clients/" + management["id"] + "/roles")}
+    admin_mapping = "users/" + account["id"] + "/role-mappings/clients/" + management["id"]
+    assigned = {r["name"] for r in call(admin_mapping)}
+    for role_name in ("query-users", "view-users", "manage-users", "view-realm"):
+        if role_name not in management_roles:
+            raise SystemExit("Missing required Keycloak realm-management role: " + role_name)
+        if role_name not in assigned:
+            call(admin_mapping, "POST", [management_roles[role_name]])
     token("stockpro", grant_type="client_credentials", client_id=core["clientId"],
           client_secret=env["STOCKPRO_OIDC_SECRET"])
-    print("StockPro service account and procurement-svc catalog.manage role configured.")
+    print("StockPro server client has admin, procurement and inventory service roles configured.")
 
 
 if __name__ == "__main__":

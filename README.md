@@ -37,11 +37,28 @@ Open **Purchase orders → New purchase order** to choose one supplier and order
 
 For F-17, an administrator sets each article's reorder point in **Articles**. Buyers use **Replenishment** to see shortages and linked active supplier offers. Available stock ignores reservations, expired lots, blocked locations and customs hold. Select an offer to create a purchase order at the shortage quantity or its minimum order quantity, whichever is greater.
 
+Administrators can use **Administration** to provision and disable Keycloak accounts, assign one StockPro role, link CLIENT accounts to a client, and assign warehouse staff to warehouses. New accounts receive a temporary password and must change it at first sign-in. Client and warehouse codes stay fixed after creation; names can be edited. `infra/keycloak/init-procurement.py` grants the server-side core account the Keycloak permissions used by this page. Those credentials stay on the server.
+
 Administrators can search and export activity from **Audit log**. Successful calls to the core business services record the authenticated subject, operation, service/entity, entity ID when available, timestamp and remote IP. The database rejects updates and deletes to the audit table.
+
+Warehouse managers can open **Delegations** to grant another warehouse manager access to a directly assigned warehouse for 1–30 days. They can revoke an active delegation early. Expired and revoked grants stop contributing to warehouse access immediately; the history remains available.
 
 WildFly enforces the linked `ACHETEUR` identity on `/api/v1/procurement` and obtains a Keycloak client credentials token server-side. The Spring service validates the issuer, signature, token lifetime, audience `procurement-svc`, authorized client and client role `catalog.manage`. Only the core service account receives this role. No technical token is sent to the browser. WildFly uses `STOCKPRO_PROCUREMENT_URL` (default `http://127.0.0.1:8092`). The service uses `STOCKPRO_PROCUREMENT_DB_URL` (default `jdbc:postgresql://127.0.0.1:5434/stockpro_procurement`) and initializes its own schema on startup.
 
 Run `(cd backend && ./mvnw -f ../procurement-svc/pom.xml verify)` for service tests. On a **disposable** deployment with both databases, demo users and both applications, run `python3 infra/keycloak/check-procurement.py --disposable-env /path/to/test.env`. The integration check creates suppliers, prices and an article. The test configuration uses the same keys as the login checks.
+
+## Inventory intake (F-19)
+
+Run `infra/keycloak/init-env.sh`, then `python3 infra/keycloak/init-procurement.py` to configure the core service role for the inventory API. Start the independent inventory database and durable Artemis broker with `docker compose up -d --wait inventory-db artemis`. Start the Spring Boot service from the repository root:
+
+```sh
+set -a
+. ./.env
+set +a
+(cd backend && ./mvnw -f ../inventory-svc/pom.xml spring-boot:run)
+```
+
+WildFly validates the signed-in warehouse role and scope, derives the expected stock quantity, and forwards cycle counts and anomalies using its server-side service token. The inventory API acknowledges after queuing each event; an Artemis listener stores it idempotently in the inventory database. Use **Inventory** as ADMIN, CHEF_ENTREPOT or PREPARATEUR. Count and anomaly queue processing is separate from the F-20 anomaly review lifecycle.
 
 ## WildFly in IntelliJ
 

@@ -33,6 +33,11 @@ public class Client extends EntiteVersionnee {
         return raisonSociale;
     }
 
+    public void modifier(String code, String raisonSociale) {
+        this.code = code;
+        this.raisonSociale = raisonSociale;
+    }
+
     @OneToMany(mappedBy = "client")
     private List<Article> articles = new ArrayList<>();
 

@@ -22,6 +22,36 @@ services:
       retries: 12
     networks: [data]
 
+  inventory-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: stockpro_inventory
+      POSTGRES_USER: inventory
+      POSTGRES_PASSWORD: ${STOCKPRO_INVENTORY_DB_PASSWORD:?Run infra/keycloak/init-env.sh}
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - inventory-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inventory -d stockpro_inventory"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [data]
+
+  artemis:
+    image: apache/artemis:2.58.0-alpine
+    environment:
+      ARTEMIS_USER: ${STOCKPRO_ARTEMIS_USER:-stockpro}
+      ARTEMIS_PASSWORD: ${STOCKPRO_ARTEMIS_PASSWORD:?Run infra/keycloak/init-env.sh}
+      ANONYMOUS_LOGIN: "false"
+    ports:
+      - "127.0.0.1:61616:61616"
+      - "127.0.0.1:8161:8161"
+    volumes:
+      - artemis-data:/var/lib/artemis-instance
+    networks: [data]
+
   postgres:
     image: postgres:16-alpine
     environment:
@@ -72,6 +102,8 @@ volumes:
   keycloak-data:
   core-data:
   procurement-data:
+  inventory-data:
+  artemis-data:
 
 networks:
   data:

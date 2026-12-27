@@ -33,6 +33,8 @@ public class Entrepot extends EntiteVersionnee {
         return nom;
     }
 
+    public void renommer(String nom) { this.nom = nom; }
+
     @OneToMany(mappedBy = "entrepot")
     private List<Zone> zones = new ArrayList<>();
 
