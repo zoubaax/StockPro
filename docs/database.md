@@ -227,3 +227,11 @@ The [procurement schema](../procurement-svc/src/main/resources/schema.sql) belon
 WildFly exposes `GET` and `POST` on `/api/v1/procurement/suppliers` and `/api/v1/procurement/suppliers/{supplier}/offers`. Append `/{id}` for a full `PUT` with the last known version. Set `active=false` to archive. Lists support `q`, `active` and a zero-based `page` of ten records. Conflicting identifiers or stale edits produce HTTP 409.
 
 The optional article link stores a core identifier plus a reference and client name captured by WildFly from an active article at save time. Search via `GET /api/v1/procurement/articles?q=...&page=0`. No cross-database join or stock update is required. Core edits do not rewrite historical snapshots. Remove or replace a link to an archived article before saving again.
+
+### Purchase orders and supplier delivery history (F-16, F-18)
+
+`purchase_order` stores the supplier snapshot, order and expected dates, one order currency, total, and lifecycle (`ORDERED`, `PARTIALLY_RECEIVED`, `RECEIVED`). `purchase_order_line` snapshots the selected offer's SKU, description, article link, price and ordered quantity so later catalog edits do not rewrite order history. A supplier order uses active offers only, rejects duplicate lines, enforces each offer's minimum quantity, and accepts a single currency per order. Expected delivery is the order date plus the largest lead time among its lines.
+
+`purchase_delivery` and `purchase_delivery_line` retain each received reference, date and per-line quantity. Delivery updates lock the order and refuse quantities above the outstanding amount. An order becomes `RECEIVED` only after every line is complete. The list and detail endpoints calculate actual lead days and days against the expected date after completion. Delivery records do not adjust core stock; that integration belongs to the inventory service.
+
+WildFly exposes `GET`/`POST /api/v1/procurement/purchase-orders`, `GET /api/v1/procurement/purchase-orders/{id}`, and `POST /api/v1/procurement/purchase-orders/{id}/deliveries` to the `ACHETEUR` role. Lists accept `q`, `status` and a zero-based `page` of ten orders. The Spring service enforces the same client-credentials role as supplier catalog operations.

@@ -10,6 +10,8 @@ import Waves from './orders/Waves'
 import Packing from './orders/Packing'
 import Shipments from './orders/Shipments'
 import Suppliers from './procurement/Suppliers'
+import PurchaseOrders from './procurement/PurchaseOrders'
+import DashboardChart from './DashboardChart'
 import Locations from './catalog/Locations'
 import './App.css'
 import './workspace.css'
@@ -61,25 +63,40 @@ function Welcome({ status, refresh }) {
   </main>
 }
 
-function Overview({ session, refresh, access }) {
+const metricNotes = {
+  users: 'Profiles linked to StockPro', clients: 'Registered organizations', warehouses: 'Across the platform',
+  assigned: 'Available in your scope', zones: 'Across assigned warehouses', locations: 'Across assigned warehouses',
+  articles: 'Active in your organization', units: 'Physical inventory', reserved: 'Held for outbound orders', orders: 'Submitted by your organization',
+}
+const metricMarks = { users: 'U', clients: 'C', warehouses: 'W', assigned: 'A', zones: 'Z', locations: 'L', articles: 'A', units: 'U', reserved: 'R', orders: 'O' }
+const pageNotes = {
+  Articles: 'Search stock, lots and documents', Locations: 'Review warehouse layout', Receptions: 'Inspect arrivals and putaway',
+  'Picking waves': 'Coordinate warehouse picks', Packing: 'Review parcels and packing checks', Shipments: 'Track departures and delivery documents',
+  'Outbound orders': 'Manage reservations and orders', Suppliers: 'Manage supplier catalogues', 'Purchase orders': 'Place orders and track deliveries',
+}
+
+function Overview({ session, refresh, access, pages, navigate }) {
   const { overview, identity, refreshing } = session
   const role = roles[overview.role]
   if (!role) return <Welcome status="forbidden" refresh={refresh} />
   const counts = Object.keys(metrics).filter(key => Object.hasOwn(overview.counts, key))
+  const shortcuts = pages.filter(name => !['Overview', 'My access'].includes(name))
+  const activityAvailable = overview.role === 'ADMIN' ||
+    (overview.role === 'CLIENT' && identity.clientId != null) ||
+    (['CHEF_ENTREPOT', 'PREPARATEUR'].includes(overview.role) && identity.warehouseIds?.length > 0)
+  const scopeTitle = overview.role === 'CLIENT' ? 'Organization' :
+    ['CHEF_ENTREPOT', 'PREPARATEUR'].includes(overview.role) ? 'Assigned warehouses' : 'Workspace scope'
   return <>
-    <div className="hero">
-      <div><div className="eyebrow">{role.name} dashboard</div>
+    <div className="overview-heading">
+      <div><div className="eyebrow">Operations overview</div>
         <h1>{role.title}</h1><p>{role.description}</p>
       </div>
-      <Depot />
-    </div>
-    <div className="refresh-row">
-      <button className="refresh" onClick={refresh} disabled={refreshing}>
-        <span aria-hidden="true">↻</span> {refreshing ? 'Refreshing…' : 'Refresh'}
+      <button className="overview-refresh" onClick={refresh} disabled={refreshing}>
+        <span aria-hidden="true">↻</span>{refreshing ? 'Refreshing…' : 'Refresh overview'}
       </button>
     </div>
     {access ? <section className="panel">
-      <h2>Account access</h2>
+      <div className="section-heading"><div><span className="section-kicker">Security</span><h2>Account access</h2></div></div>
       <dl>
         <div><dt>StockPro account</dt><dd>#{identity.id}</dd></div>
         <div><dt>Assigned roles</dt><dd>{identity.roles.map(key => roles[key]?.name ?? key).join(', ')}</dd></div>
@@ -87,20 +104,42 @@ function Overview({ session, refresh, access }) {
         <div><dt>Sign-in provider</dt><dd>Keycloak</dd></div>
       </dl>
     </section> : <>
-      {counts.length > 0 && <section className="metrics" aria-label="Current totals">
-        {counts.map(key => <div className="panel" key={key}>
-          <span>{metrics[key]}</span><strong>{overview.counts[key].toLocaleString()}</strong>
-        </div>)}
-      </section>}
-      <div className="details">
-        <section className="panel"><h2>Role responsibilities</h2>
-          <ul>{role.areas.map(area => <li key={area}>{area}</li>)}</ul>
+      <section className="dashboard-stats" aria-label="Current totals">
+        {counts.length > 0 ? counts.map(key => <article className="stat-card" key={key}>
+          <div className="stat-card-top"><span>{metrics[key]}</span><span className="stat-mark" aria-hidden="true">{metricMarks[key]}</span></div>
+          <strong>{overview.counts[key].toLocaleString()}</strong><small>{metricNotes[key]}</small>
+        </article>) : <>
+          <article className="stat-card"><div className="stat-card-top"><span>Access scope</span><span className="stat-mark">S</span></div>
+            <strong className="stat-text">{role.scope}</strong><small>Based on your assigned StockPro role</small></article>
+          <article className="stat-card"><div className="stat-card-top"><span>Available modules</span><span className="stat-mark">M</span></div>
+            <strong>{shortcuts.length}</strong><small>Tools available in this workspace</small></article>
+        </>}
+      </section>
+      {activityAvailable && <DashboardChart />}
+      <div className="overview-grid">
+        <section className="panel scope-panel">
+          <div className="section-heading"><div><span className="section-kicker">Access scope</span><h2>{scopeTitle}</h2></div>
+            <span className="scope-badge">{role.scope}</span></div>
+          {overview.assignments.length > 0 ? <ul className="assignment-list">
+            {overview.assignments.map((name, index) => <li key={name}>
+              <span className="assignment-index">{String(index + 1).padStart(2, '0')}</span><span>{name}</span>
+              <span className="assignment-state"><i /> Active</span>
+            </li>)}
+          </ul> : <div className="scope-summary"><span className="scope-icon" aria-hidden="true">↗</span>
+            <div><strong>{overview.role === 'ADMIN' ? 'Platform-wide view' : 'Role-based workspace'}</strong>
+              <p>{overview.role === 'ADMIN' ? 'Your overview includes all registered clients and warehouses.'
+                : 'Your access is limited to the responsibilities assigned to your role.'}</p></div>
+          </div>}
         </section>
-        <section className="panel"><h2>{role.scope}</h2>
-          {overview.role === 'ACHETEUR' ? <p>Open Suppliers to manage contacts and purchase prices.</p> : overview.assignments.length > 0
-            ? <ul>{overview.assignments.map((name, i) => <li key={i}>{name}</li>)}</ul>
-            : <p>{counts.length ? 'This overview includes all registered warehouses and clients.'
-              : 'There are no operational records available for this role yet.'}</p>}
+        <section className="panel shortcuts-panel">
+          <div className="section-heading"><div><span className="section-kicker">Workspace</span><h2>Quick access</h2></div>
+            <span className="shortcut-count">{shortcuts.length} modules</span></div>
+          {shortcuts.length ? <div className="shortcut-list">{shortcuts.map(name =>
+            <button className="shortcut-card" key={name} onClick={() => navigate(name)}>
+              <span className="shortcut-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d={icons[name]} /></svg></span>
+              <span className="shortcut-copy"><strong>{name}</strong><small>{pageNotes[name]}</small></span>
+              <span className="shortcut-arrow" aria-hidden="true">↗</span>
+            </button>)}</div> : <p>No modules are currently assigned to this role.</p>}
         </section>
       </div>
     </>}
@@ -116,6 +155,7 @@ const icons = {
   'Picking waves': 'M9 5h11v16H4V5h3m1-2h8v4H8z M8 12l2 2 5-5 M8 17h8',
   'Outbound orders': 'M3 4h18v16H3z M12 16V8m-4 4 4-4 4 4',
   Suppliers: 'M3 10v11h18V10M2 10l3-7h14l3 7M2 10h20M9 21v-7h6v7',
+  'Purchase orders': 'M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h5',
   Locations: 'M3 21V7l9-5 9 5v14H3Zm4 0V10h10v11M7 14h10M7 17h10',
   'My access': 'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM3 22a9 8 0 0 1 18 0',
 }
@@ -131,7 +171,7 @@ function Dashboard({ session, refresh }) {
   if (['CHEF_ENTREPOT', 'PREPARATEUR'].includes(role)) pages.push('Picking waves', 'Packing')
   if (role === 'CLIENT') pages.push('Outbound orders')
   if (['CHEF_ENTREPOT', 'CLIENT'].includes(role)) pages.push('Shipments')
-  if (role === 'ACHETEUR') pages.push('Suppliers')
+  if (role === 'ACHETEUR') pages.push('Suppliers', 'Purchase orders')
   pages.push('My access')
 
   function navigate(next) {
@@ -156,6 +196,11 @@ function Dashboard({ session, refresh }) {
     </aside>
     {open && <button className="shade" aria-label="Dismiss menu" onClick={() => setOpen(false)} />}
     <main>
+      <div className="workspace-topbar">
+        <div className="breadcrumb"><span>StockPro</span><span aria-hidden="true">/</span><strong>{page}</strong></div>
+        <div className="topbar-account"><span className="session-indicator" />Signed in <span className="topbar-divider" />
+          <strong>#{session.identity.id}</strong></div>
+      </div>
       {page === 'Articles' ? <Articles role={role} /> :
         page === 'Receptions' ? <Receptions role={role} /> :
         page === 'Shipments' ? <Shipments role={role} /> :
@@ -163,8 +208,9 @@ function Dashboard({ session, refresh }) {
         page === 'Picking waves' ? <Waves role={role} /> :
         page === 'Outbound orders' ? <Orders /> :
         page === 'Suppliers' ? <Suppliers /> :
+        page === 'Purchase orders' ? <PurchaseOrders /> :
         page === 'Locations' ? <Locations role={role} /> :
-          <Overview session={session} refresh={refresh} access={page === 'My access'} />}
+          <Overview session={session} refresh={refresh} access={page === 'My access'} pages={pages} navigate={navigate} />}
     </main>
   </div>
 }

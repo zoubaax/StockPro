@@ -41,13 +41,16 @@ public class ProcurementResource {
 
     private Client client;
     private String suppliersUrl;
+    private String purchaseOrdersUrl;
     private String token;
     private Instant renewAt = Instant.EPOCH;
 
     @PostConstruct
     void start() {
-        suppliersUrl = System.getenv().getOrDefault("STOCKPRO_PROCUREMENT_URL", "http://127.0.0.1:8092")
-                + "/api/v1/suppliers";
+        String serviceUrl = System.getenv().getOrDefault("STOCKPRO_PROCUREMENT_URL", "http://127.0.0.1:8092")
+                + "/api/v1";
+        suppliersUrl = serviceUrl + "/suppliers";
+        purchaseOrdersUrl = serviceUrl + "/purchase-orders";
         client = ClientBuilder.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS).build();
     }
 
@@ -116,6 +119,55 @@ public class ProcurementResource {
     @PUT @Path("suppliers/{supplier}/offers/{id}")
     public Response updateOffer(@PathParam("supplier") long supplier, @PathParam("id") long id, JsonObject body) {
         return save("/" + supplier + "/offers/" + id, "PUT", body, true);
+    }
+
+    @GET @Path("purchase-orders")
+    public Response purchaseOrders(@QueryParam("q") @DefaultValue("") String q,
+                                   @QueryParam("status") @DefaultValue("") String status,
+                                   @QueryParam("page") int page) {
+        access.current();
+        checkSearch(q, page);
+        String query = "?page=" + page + "&q=" + URLEncoder.encode(q, StandardCharsets.UTF_8)
+                + "&status=" + URLEncoder.encode(status, StandardCharsets.UTF_8);
+        return callPurchaseOrders(query, "GET", null);
+    }
+
+    @GET @Path("purchase-orders/{id}")
+    public Response purchaseOrder(@PathParam("id") long id) {
+        access.current();
+        return callPurchaseOrders("/" + id, "GET", null);
+    }
+
+    @POST @Path("purchase-orders")
+    public Response createPurchaseOrder(JsonObject body) {
+        return savePurchaseOrder("", "POST", body);
+    }
+
+    @POST @Path("purchase-orders/{id}/deliveries")
+    public Response recordDelivery(@PathParam("id") long id, JsonObject body) {
+        return savePurchaseOrder("/" + id + "/deliveries", "POST", body);
+    }
+
+    private Response savePurchaseOrder(String path, String method, JsonObject body) {
+        access.current();
+        if (body == null) throw new CatalogException(400, "Missing input.");
+        return callPurchaseOrders(path, method, body);
+    }
+
+    private Response callPurchaseOrders(String path, String method, JsonObject body) {
+        try {
+            var request = client.target(purchaseOrdersUrl + path).request("application/json")
+                    .header("Authorization", "Bearer " + serviceToken());
+            try (var response = body == null ? request.get() : request.method(method, Entity.json(body.toString()))) {
+                int status = response.getStatus();
+                if (status == 401) renewAt = Instant.EPOCH;
+                if (status != 200 && status != 201 && status != 400 && status != 404 && status != 409)
+                    throw unavailable();
+                return Response.status(status).type("application/json").entity(response.readEntity(String.class)).build();
+            }
+        } catch (ProcessingException | JsonException ex) {
+            throw unavailable();
+        }
     }
 
     private Response save(String path, String method, JsonObject body, boolean offer) {

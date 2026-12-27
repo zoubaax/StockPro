@@ -1,33 +1,106 @@
-.workspace {display:grid; grid-template-columns:242px minmax(0,1fr); min-height:100svh}
-.workspace main {width:100%; max-width:1340px; margin:0 auto; padding:clamp(24px,4vw,60px)}
-.workspace aside {background:#103b33; color:#f8fcf7; padding:38px 20px; position:sticky; top:0; height:100svh; display:flex; flex-direction:column; overflow:auto}
+.workspace {--ink:#17202b; --muted:#667085; --line:#e4e7ec; --accent:#f07832; --green:#24735d; display:grid; grid-template-columns:248px minmax(0,1fr); min-height:100svh; background:#f5f6f8; color:var(--ink)}
+.workspace main {width:100%; max-width:1540px; margin:0 auto; padding:0 clamp(24px,4vw,64px) 56px}
+.workspace aside {background:#fff; color:var(--ink); border-right:1px solid var(--line); padding:30px 18px 22px; position:sticky; top:0; height:100svh; display:flex; flex-direction:column; overflow:auto}
 aside .brand {justify-content:flex-start; padding-left:12px}
-aside nav {display:grid; gap:6px; margin:56px 0 36px}
-aside nav button {padding:14px 16px; display:flex; align-items:center; gap:14px; color:#c6d9d2; border-radius:10px}
-aside nav svg {fill:none; stroke:currentColor; width:20px; stroke-linejoin:round; stroke-width:1.7}
-aside nav button:hover {background:#204e45}
-aside nav [aria-current] {background:#e3efe6; color:#103b33; font-weight:650}
-.account {margin-top:auto; border-top:1px solid #ffffff30; padding:22px 12px 0}
-.account small {color:#bed1ca; margin:5px 0 16px}
-.account button {width:100%; border-color:#ffffff40}
-.account button:hover {background:#204e45}
+aside nav {display:grid; gap:5px; margin:42px 0 30px}
+aside nav button {padding:12px 14px; display:flex; align-items:center; gap:13px; color:#596579; border-radius:9px; text-align:left; font-size:14px; font-weight:550}
+aside nav svg {fill:none; stroke:currentColor; width:19px; stroke-linejoin:round; stroke-width:1.7; flex:none}
+aside nav button:hover {background:#f4f5f7; color:var(--ink)}
+aside nav [aria-current] {background:#fff2e9; color:#a94c19; font-weight:650}
+.account {margin-top:auto; border-top:1px solid var(--line); padding:20px 12px 0; font-size:14px}
+.account small {color:var(--muted); margin:5px 0 16px}
+.account button {width:100%; border-color:#d0d5dd; color:#344054}
+.account button:hover {background:#f7f8fa}
 .menu-toggle,.shade {display:none}
-.refresh-row {text-align:right; margin:18px 0}
+.workspace-topbar {height:76px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; margin-bottom:34px; color:#667085; font-size:13px}
+.breadcrumb,.topbar-account {display:flex; align-items:center; gap:11px}
+.breadcrumb strong {color:#344054; font-weight:650}
+.session-indicator {width:8px; height:8px; border-radius:50%; background:#2e9b70; box-shadow:0 0 0 3px #2e9b701a}
+.topbar-divider {height:16px; width:1px; background:var(--line); margin:0 2px}
+.topbar-account strong {color:#344054; font-weight:650}
+.overview-heading {display:flex; align-items:flex-end; justify-content:space-between; gap:24px; margin:0 0 27px}
+.overview-heading h1 {font-size:clamp(32px,3vw,42px); letter-spacing:-.045em; margin:12px 0 9px; line-height:1.08}
+.overview-heading p {font-size:15px; color:#667085}
+.overview-refresh {display:flex; align-items:center; gap:9px; color:#344054; border:1px solid #d0d5dd; border-radius:8px; padding:10px 14px; background:#fff; font-size:13px; font-weight:600; white-space:nowrap}
+.overview-refresh:hover {background:#f9fafb}
+.overview-refresh span {font-size:18px; line-height:1}
+.dashboard-stats {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr)); gap:16px; margin-bottom:18px}
+.stat-card {min-width:0; background:#fff; border:1px solid var(--line); border-radius:12px; padding:19px 20px 17px; box-shadow:0 1px 2px #10182808}
+.stat-card-top {display:flex; justify-content:space-between; align-items:center; gap:12px; color:#667085; font-size:13px; font-weight:550}
+.stat-mark {width:30px; height:30px; display:grid; place-items:center; border-radius:8px; background:#fff2e9; color:#b4531c; font-size:12px; font-weight:700}
+.stat-card > strong {display:block; margin:15px 0 5px; color:#101828; font-size:32px; line-height:1; letter-spacing:-1.1px}
+.stat-card > strong.stat-text {font-size:22px; letter-spacing:-.5px}
+.stat-card > small {color:#98a2b3; font-size:12px}
+.overview-grid {display:grid; grid-template-columns:minmax(0,1.12fr) minmax(330px,.88fr); gap:18px; align-items:start}
+.workspace .panel {background:#fff; border:1px solid var(--line); border-radius:12px; padding:23px 24px; box-shadow:0 1px 2px #10182808}
+.section-heading {display:flex; align-items:center; justify-content:space-between; gap:15px; margin-bottom:18px}
+.section-kicker {display:block; margin-bottom:6px; color:#98a2b3; text-transform:uppercase; letter-spacing:1px; font-size:10px; font-weight:700}
+.section-heading h2 {font-size:17px; letter-spacing:-.25px; margin:0}
+.scope-badge,.shortcut-count {padding:6px 9px; border:1px solid var(--line); border-radius:20px; color:#667085; font-size:11px; font-weight:600; white-space:nowrap}
+.assignment-list {list-style:none; padding:0; margin:0}
+.assignment-list li {display:flex; align-items:center; gap:13px; min-height:58px; border-top:1px solid #f0f1f3; padding:12px 2px; color:#344054; font-size:14px}
+.assignment-index {width:30px; height:30px; display:grid; place-items:center; background:#f2f4f7; border-radius:8px; color:#667085; font-size:10px; font-weight:700}
+.assignment-state {display:flex; align-items:center; gap:7px; margin-left:auto; color:#667085; font-size:12px}
+.assignment-state i {width:7px; height:7px; border-radius:50%; background:#32a477}
+.scope-summary {display:flex; align-items:flex-start; gap:14px; padding:18px; background:#f8f9fb; border:1px solid #f0f1f3; border-radius:9px}
+.scope-icon {width:34px; height:34px; display:grid; place-items:center; flex:none; border-radius:9px; background:#fff2e9; color:#b4531c; font-size:19px}
+.scope-summary strong {font-size:14px}
+.scope-summary p {margin-top:5px; color:#667085; font-size:13px; line-height:1.5}
+.shortcut-list {display:grid; gap:8px}
+.shortcut-card {width:100%; display:flex; align-items:center; gap:12px; text-align:left; padding:11px; border:1px solid #eaecf0; border-radius:9px; background:#fff; transition:border-color .15s,background .15s,transform .15s}
+.shortcut-card:hover {border-color:#f0b28b; background:#fffaf6; transform:translateY(-1px)}
+.shortcut-icon {width:34px; height:34px; display:grid; place-items:center; flex:none; border-radius:8px; background:#f4f5f7; color:#475467}
+.shortcut-icon svg {width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round}
+.shortcut-copy {display:grid; min-width:0; gap:3px}
+.shortcut-copy strong {font-size:13px; color:#344054}
+.shortcut-copy small {font-size:11px; color:#98a2b3}
+.shortcut-arrow {margin-left:auto; color:#98a2b3; font-size:16px}
+.workspace .panel h2 {margin:0}
+.dashboard-charts {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; margin-bottom:18px}
+.activity-chart {min-width:0; margin:0}
+.chart-heading {display:flex; align-items:flex-start; justify-content:space-between; gap:18px}
+.chart-heading h2 {font-size:17px; letter-spacing:-.2px}
+.chart-heading p {margin-top:6px; color:#98a2b3; font-size:12px; line-height:1.45}
+.chart-refresh {width:34px; height:34px; display:grid; place-items:center; flex:none; border:1px solid var(--line); border-radius:8px; color:#475467; background:#fff; font-size:20px}
+.chart-refresh:hover {background:#f8f9fb}
+.chart-legend {display:flex; gap:19px; margin:22px 0 6px; color:#667085; font-size:12px}
+.chart-legend span {display:flex; align-items:center; gap:7px}
+.chart-legend i {width:17px; height:3px; border-radius:3px; display:inline-block}
+.legend-current {background:#159ee1}
+.legend-previous {background:repeating-linear-gradient(90deg,#8993a8 0 2px,transparent 2px 5px)}
+.chart-viewport {width:100%; overflow-x:auto; scrollbar-color:#d0d5dd transparent}
+.activity-chart-svg {display:block; width:100%; min-width:580px; height:auto; overflow:visible}
+.chart-gridline {stroke:#eaecf0; stroke-width:1}
+.chart-frame {fill:none; stroke:#e4e7ec; stroke-width:1}
+.chart-axis-label {fill:#667085; font-size:12px}
+.chart-axis-title {fill:#667085; font-size:12px}
+.chart-line {fill:none; stroke-linecap:round; stroke-linejoin:round; stroke-width:2.7}
+.chart-line-current {stroke:#159ee1}
+.chart-line-previous {stroke:#8993a8; stroke-width:2.4; stroke-dasharray:1 5}
+.chart-point-current {fill:#159ee1; stroke:white; stroke-width:1.5}
+.chart-point-previous {fill:#8993a8; stroke:white; stroke-width:1.3}
+.activity-loading {min-height:180px}
 .heading,.pager,.buttons {display:flex; align-items:center; flex-wrap:wrap; gap:14px}
 .heading,.pager {justify-content:space-between; margin-bottom:24px}
 .heading h1,.heading h2 {margin:0; overflow-wrap:anywhere}
 .heading h1 {font-size:38px}
-.action {background:#174e40; color:white; border-radius:9px; padding:12px 18px; font-weight:600}
-.action:hover {background:#103c33}
+.action {background:#20242d; color:white; border-radius:8px; padding:12px 18px; font-weight:600}
+.action:hover {background:#363b46}
 .filters,.editor {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); align-items:end; gap:16px; margin-bottom:24px}
 label {font-size:13px; font-weight:600; color:#426057; display:grid; gap:7px; min-width:0}
-input,select {width:100%; min-width:0; padding:10px; border:1px solid #cdd9d2; border-radius:8px; background:white; color:#16352e; font-weight:400; font-family:inherit; font-size:15px; height:43px}
-.buttons,.pager,td button,.file {color:#19624d; font-size:14px; font-weight:600}
+input,select {width:100%; min-width:0; padding:10px; border:1px solid #d0d5dd; border-radius:8px; background:white; color:#17202b; font-weight:400; font-family:inherit; font-size:15px; height:43px}
+input:focus,select:focus {outline:2px solid #f0783233; border-color:#e58b56}
+.buttons,.pager,td button,.file {color:#475467; font-size:14px; font-weight:600}
 .buttons button:hover:not(.action),td button:hover,.file:hover {text-decoration:underline}
 .scroll {overflow-x:auto}
+.order-facts {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:0 24px; margin-bottom:22px}
+.order-facts div {display:block; padding:12px 0; border-top:1px solid #edf0ec}
+.order-facts dt {color:#66756d; font-size:13px}
+.order-facts dd {margin-top:5px; font-weight:600; overflow-wrap:anywhere}
+.panel h2 {margin:22px 0 14px}
 table {width:100%; border-collapse:collapse; text-align:left; font-size:14px}
 td,th {padding:15px 12px; border-bottom:1px solid #e7ece6; overflow-wrap:anywhere; min-width:90px}
-th {background:#f3f6f2; color:#587067; font-size:13px}
+th {background:#f8f9fb; color:#667085; font-size:12px; text-transform:uppercase; letter-spacing:.35px}
 td .buttons {min-width:150px; gap:10px}
 .pager {margin:20px 0 0}
 details {margin:12px 0; font-size:14px}
@@ -41,11 +114,30 @@ dialog .heading button {font-size:24px}
 .event,.file {display:grid; gap:6px; border-top:1px solid #dfe6de; padding:14px 0; overflow-wrap:anywhere}
 @media(max-width:800px) {
   .workspace {display:block}
-  .workspace main {padding:76px 16px 28px}
+  .workspace main {padding:0 16px 28px}
   .workspace aside {display:none}
-  .workspace aside.open {display:flex; position:fixed; inset:0 auto 0 0; width:245px; padding-top:82px; z-index:3}
-  .menu-toggle {display:block; position:fixed; top:15px; left:16px; padding:10px 14px; border-radius:9px; color:white; background:#174e40; z-index:4}
+  .workspace aside.open {display:flex; position:fixed; inset:0 auto 0 0; width:255px; padding-top:74px; z-index:3; box-shadow:12px 0 32px #1018281c}
+  .menu-toggle {display:block; position:fixed; top:15px; left:16px; padding:10px 14px; border-radius:8px; color:white; background:#20242d; z-index:4; box-shadow:0 2px 8px #10182824}
   .shade {display:block; position:fixed; inset:0; z-index:2}
   .heading h1 {font-size:30px}
   .editor {grid-template-columns:1fr}
+  .workspace-topbar {height:62px; margin-bottom:27px; padding-left:100px}
+  .topbar-account {font-size:0}
+  .topbar-account strong {font-size:12px}
+  .overview-grid {grid-template-columns:1fr}
+  .overview-heading {align-items:flex-start}
+  .dashboard-charts {grid-template-columns:1fr}
+}
+@media(max-width:520px) {
+  .workspace-topbar {padding-right:2px}
+  .workspace-topbar .breadcrumb {font-size:12px}
+  .overview-heading {display:block}
+  .overview-refresh {margin-top:18px}
+  .workspace .panel {padding:18px}
+  .dashboard-stats {grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
+  .stat-card {padding:14px}
+  .stat-card-top {font-size:11px}
+  .stat-mark {width:25px; height:25px}
+  .stat-card > strong {font-size:25px}
+  .stat-card > strong.stat-text {font-size:17px}
 }

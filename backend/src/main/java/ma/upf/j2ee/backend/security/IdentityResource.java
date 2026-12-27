@@ -21,6 +21,12 @@ public class IdentityResource {
     }
 
     @GET
+    @Path("dashboard/activity")
+    public DashboardService.Activity activity() {
+        return dashboard.activity();
+    }
+
+    @GET
     public AccessService.Identity me() {
         return access.current();
     }
