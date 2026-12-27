@@ -16,7 +16,7 @@ python3 infra/keycloak/init-procurement.py
 (cd backend && ./mvnw clean verify)
 ```
 
-The second script starts PostgreSQL at 127.0.0.1:5433 and Keycloak at localhost:8180, initializes V1 and V2 if missing, applies the V3 history view, V4 receiving schema, V5 outbound orders, V6 reservations, V7 waitlist, V8 dock schedule, V9 picking waves, V10 packing and V11 shipments, and links seven demo users to their Keycloak subjects. Run it only on the local demonstration database. The local volumes persist after Compose stops. A repeat run keeps existing accounts and assignments. The scripts are for bootstrapping the demo, not general schema upgrades.
+The second script starts PostgreSQL at 127.0.0.1:5433 and Keycloak at localhost:8180, initializes V1 and V2 if missing, applies the V3 history view through V13 audit log schema, and links seven demo users to their Keycloak subjects. Run it only on the local demonstration database. The local volumes persist after Compose stops. A repeat run keeps existing accounts and assignments. The scripts are for bootstrapping the demo, not general schema upgrades.
 
 Maven runs the React production build and packages the frontend and REST API together in `backend/target/stockpro.war`. The JDBC driver is staged under `backend/target/drivers`. Integration tests start a disposable PostgreSQL 16 container with independent credentials and a random port. Use `./mvnw test` inside backend for unit tests only.
 
@@ -34,6 +34,10 @@ export $(grep -E '^(STOCKPRO_PROCUREMENT_DB_PASSWORD|STOCKPRO_OIDC_ISSUER|STOCKP
 Check `http://127.0.0.1:8092/actuator/health` for status `UP`. Start WildFly as described below. Sign in as `acheteur` (password in `DEMO_ACHETEUR`), open **Suppliers**, add a supplier and choose **Catalog → Add item**. Enter the supplier SKU, description, unit price (MAD, EUR or USD), minimum quantity and lead time in days. Linking an active StockPro article is optional. Use **Edit → Status** to archive or restore records. Archived suppliers keep their catalog in read-only mode.
 
 Open **Purchase orders → New purchase order** to choose one supplier and order one or more active catalog items. Each quantity must meet that offer's minimum and all lines in an order must use the same currency. Expected delivery is calculated from the longest catalog lead time. Open an order and choose **Record delivery** to add a delivery reference and quantities received; partial deliveries are supported. The history shows completion date, actual lead time and days early or late. These records do not post warehouse stock: inventory synchronization is part of the pending inventory service.
+
+For F-17, an administrator sets each article's reorder point in **Articles**. Buyers use **Replenishment** to see shortages and linked active supplier offers. Available stock ignores reservations, expired lots, blocked locations and customs hold. Select an offer to create a purchase order at the shortage quantity or its minimum order quantity, whichever is greater.
+
+Administrators can search and export activity from **Audit log**. Successful calls to the core business services record the authenticated subject, operation, service/entity, entity ID when available, timestamp and remote IP. The database rejects updates and deletes to the audit table.
 
 WildFly enforces the linked `ACHETEUR` identity on `/api/v1/procurement` and obtains a Keycloak client credentials token server-side. The Spring service validates the issuer, signature, token lifetime, audience `procurement-svc`, authorized client and client role `catalog.manage`. Only the core service account receives this role. No technical token is sent to the browser. WildFly uses `STOCKPRO_PROCUREMENT_URL` (default `http://127.0.0.1:8092`). The service uses `STOCKPRO_PROCUREMENT_DB_URL` (default `jdbc:postgresql://127.0.0.1:5434/stockpro_procurement`) and initializes its own schema on startup.
 

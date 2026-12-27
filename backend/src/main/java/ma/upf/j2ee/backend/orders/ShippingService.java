@@ -2,6 +2,8 @@ package ma.upf.j2ee.backend.orders;
 
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.*;
+import jakarta.interceptor.Interceptors;
+import ma.upf.j2ee.backend.audit.AuditInterceptor;
 import jakarta.persistence.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -14,6 +16,7 @@ import java.util.*;
 import static ma.upf.j2ee.backend.domain.CommandeSortie.Statut.COLISEE;
 
 @Stateless
+@Interceptors(AuditInterceptor.class)
 @RolesAllowed("CHEF_ENTREPOT")
 public class ShippingService {
     @PersistenceContext private EntityManager em;

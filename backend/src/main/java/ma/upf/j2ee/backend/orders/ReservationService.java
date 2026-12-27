@@ -2,6 +2,8 @@ package ma.upf.j2ee.backend.orders;
 
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.*;
+import jakarta.interceptor.Interceptors;
+import ma.upf.j2ee.backend.audit.AuditInterceptor;
 import jakarta.inject.Inject;
 import jakarta.persistence.*;
 import ma.upf.j2ee.backend.catalog.CatalogException;
@@ -14,6 +16,7 @@ import java.util.List;
 import static ma.upf.j2ee.backend.domain.CommandeSortie.Statut.*;
 
 @Stateless
+@Interceptors(AuditInterceptor.class)
 @RolesAllowed("CLIENT")
 @TransactionAttribute(TransactionAttributeType.REQUIRED)
 public class ReservationService {

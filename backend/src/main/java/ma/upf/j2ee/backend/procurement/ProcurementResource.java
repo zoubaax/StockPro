@@ -4,6 +4,8 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.*;
+import jakarta.interceptor.Interceptors;
+import ma.upf.j2ee.backend.audit.AuditInterceptor;
 import jakarta.inject.Inject;
 import jakarta.json.*;
 import jakarta.persistence.EntityManager;
@@ -32,6 +34,7 @@ import java.util.stream.Collectors;
 import java.util.concurrent.TimeUnit;
 
 @Stateless
+@Interceptors(AuditInterceptor.class)
 @RolesAllowed("ACHETEUR")
 @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
 @Path("procurement")

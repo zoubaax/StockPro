@@ -2,6 +2,8 @@ package ma.upf.j2ee.backend.receiving;
 
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.*;
+import jakarta.interceptor.Interceptors;
+import ma.upf.j2ee.backend.audit.AuditInterceptor;
 import jakarta.persistence.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -14,6 +16,7 @@ import java.time.format.*;
 import static ma.upf.j2ee.backend.receiving.Receiving.Booking;
 
 @Stateless
+@Interceptors(AuditInterceptor.class)
 @RolesAllowed({"ADMIN", "CHEF_ENTREPOT"})
 public class DockService {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm")

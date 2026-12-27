@@ -3,6 +3,8 @@ package ma.upf.j2ee.backend.packing;
 import jakarta.annotation.Resource;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.*;
+import jakarta.interceptor.Interceptors;
+import ma.upf.j2ee.backend.audit.AuditInterceptor;
 import jakarta.inject.Inject;
 import jakarta.jms.JMSContext;
 import jakarta.persistence.*;
@@ -17,6 +19,7 @@ import java.util.*;
 import static ma.upf.j2ee.backend.domain.CommandeSortie.Statut.*;
 
 @Stateless
+@Interceptors(AuditInterceptor.class)
 @RolesAllowed({"CHEF_ENTREPOT", "PREPARATEUR"})
 public class PackingService {
     @PersistenceContext private EntityManager em;

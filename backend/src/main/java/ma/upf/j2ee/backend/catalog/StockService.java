@@ -2,6 +2,8 @@ package ma.upf.j2ee.backend.catalog;
 
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.*;
+import jakarta.interceptor.Interceptors;
+import ma.upf.j2ee.backend.audit.AuditInterceptor;
 import jakarta.persistence.*;
 import jakarta.persistence.criteria.*;
 import ma.upf.j2ee.backend.domain.*;
@@ -12,6 +14,7 @@ import static ma.upf.j2ee.backend.catalog.Catalog.*;
 import static ma.upf.j2ee.backend.catalog.CatalogException.require;
 
 @Stateless
+@Interceptors(AuditInterceptor.class)
 @RolesAllowed({"ADMIN", "CLIENT", "CHEF_ENTREPOT"})
 public class StockService {
     @PersistenceContext

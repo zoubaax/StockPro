@@ -3,6 +3,8 @@ package ma.upf.j2ee.backend.orders;
 import jakarta.annotation.Resource;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.*;
+import jakarta.interceptor.Interceptors;
+import ma.upf.j2ee.backend.audit.AuditInterceptor;
 import jakarta.persistence.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -17,6 +19,7 @@ import static jakarta.persistence.LockModeType.PESSIMISTIC_WRITE;
 import static ma.upf.j2ee.backend.domain.CommandeSortie.Statut.VALIDEE;
 
 @Stateless
+@Interceptors(AuditInterceptor.class)
 @RolesAllowed({"CHEF_ENTREPOT", "PREPARATEUR"})
 public class PickingService {
     @PersistenceContext private EntityManager em;

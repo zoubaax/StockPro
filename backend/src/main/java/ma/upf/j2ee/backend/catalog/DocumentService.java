@@ -3,6 +3,8 @@ package ma.upf.j2ee.backend.catalog;
 import jakarta.annotation.Resource;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.*;
+import jakarta.interceptor.Interceptors;
+import ma.upf.j2ee.backend.audit.AuditInterceptor;
 import jakarta.inject.Inject;
 import jakarta.persistence.*;
 import jakarta.transaction.Status;
@@ -18,6 +20,7 @@ import java.util.logging.Logger;
 import static ma.upf.j2ee.backend.catalog.Catalog.Document;
 
 @Stateless
+@Interceptors(AuditInterceptor.class)
 @RolesAllowed({"ADMIN", "CLIENT"})
 public class DocumentService {
     @Inject

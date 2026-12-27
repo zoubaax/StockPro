@@ -3,6 +3,8 @@ package ma.upf.j2ee.backend.receiving;
 import jakarta.annotation.Resource;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.*;
+import jakarta.interceptor.Interceptors;
+import ma.upf.j2ee.backend.audit.AuditInterceptor;
 import jakarta.inject.Inject;
 import jakarta.persistence.*;
 import jakarta.persistence.criteria.Predicate;
@@ -20,6 +22,7 @@ import java.util.*;
 import static ma.upf.j2ee.backend.receiving.Receiving.*;
 
 @Stateless
+@Interceptors(AuditInterceptor.class)
 @TransactionAttribute(TransactionAttributeType.REQUIRED)
 @RolesAllowed({"ADMIN", "CHEF_ENTREPOT", "PREPARATEUR"})
 public class ReceptionService {

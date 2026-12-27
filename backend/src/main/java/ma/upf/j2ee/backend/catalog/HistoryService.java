@@ -2,6 +2,8 @@ package ma.upf.j2ee.backend.catalog;
 
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.*;
+import jakarta.interceptor.Interceptors;
+import ma.upf.j2ee.backend.audit.AuditInterceptor;
 import jakarta.inject.Inject;
 import jakarta.persistence.*;
 import ma.upf.j2ee.backend.security.*;
@@ -10,6 +12,7 @@ import java.util.*;
 import static ma.upf.j2ee.backend.catalog.Catalog.*;
 
 @Stateless
+@Interceptors(AuditInterceptor.class)
 @RolesAllowed({"ADMIN", "CLIENT", "CHEF_ENTREPOT"})
 public class HistoryService {
     private static final int LIMIT = 25;

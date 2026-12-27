@@ -2,6 +2,8 @@ package ma.upf.j2ee.backend.orders;
 
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.*;
+import jakarta.interceptor.Interceptors;
+import ma.upf.j2ee.backend.audit.AuditInterceptor;
 import jakarta.persistence.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -18,6 +20,7 @@ import java.util.stream.Collectors;
 import static ma.upf.j2ee.backend.orders.Orders.*;
 
 @Stateless
+@Interceptors(AuditInterceptor.class)
 @RolesAllowed("CLIENT")
 @TransactionAttribute(TransactionAttributeType.REQUIRED)
 public class OrderService {

@@ -69,13 +69,13 @@ StockPro/
 - [ ] Import the instructor-provided hazard compatibility data when available. Unlisted mixed classes require review.
 - [x] Shipment departure, carrier and tracking number, warehouse history and client tracking (`F-13`).
 - [x] A4 delivery notes and 100 × 150 mm parcel labels in PDF, including per-parcel QR codes (`F-14`).
-- [ ] Admin (`F-33`–`F-35`).
+- [ ] Admin user, role and delegation management (`F-33`, `F-35`); F-34 audit log is implemented.
 - [x] `@Stateful` EJB for multi-step outbound orders, CLIENT-scoped REST and React wizard (`F-07`).
 - [ ] `@Singleton @Startup` for reference caches & dashboard aggregation.
 - [x] `@Schedule` Timer EJB for `RM-01` (24h reservation expiry and 4h waiting-list offer expiry).
 - [x] Carrier reminders via EJB timer and Jakarta Mail with MailHog (`F-10`).
 - [ ] `@Asynchronous` methods + explicit JTA transactions (`REQUIRED`, `REQUIRES_NEW`).
-- [ ] `@AroundInvoke` audit interceptor for `RM-08` (append-only audit log: user, action, entity, timestamp, IP).
+- [x] `@AroundInvoke` audit interceptor for `RM-08` (append-only audit log: user, action, entity, timestamp, IP), with admin search and CSV export.
 - [ ] Enforce `RM-06` (capacity, client contract & unpaid invoices).
 - [x] `RM-07` concurrent picking and reservation locking.
 
