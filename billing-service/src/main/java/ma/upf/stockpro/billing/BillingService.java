@@ -143,12 +143,12 @@ public class BillingService {
     public int generateInvoices(YearMonth month) {
         LocalDate start = month.atDay(1), end = month.atEndOfMonth();
         List<Charge> active = db.sql("select id,client_id as clientId,description,amount,currency,active,created_by as createdBy,created_at as createdAt from recurring_charge where active and created_at < :next order by client_id,id")
-                .param("next", month.plusMonths(1).atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant())
+                .param("next", java.sql.Timestamp.from(month.plusMonths(1).atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant()))
                 .query(Charge.class).list();
         var grouped = active.stream().collect(java.util.stream.Collectors.groupingBy(Charge::clientId));
         List<CustomsCase> customs = db.sql(customsSelect() + " where status='CALCULEE' and created_at >= :start and created_at < :next")
-                .param("start", start.atStartOfDay(java.time.ZoneOffset.UTC).toInstant())
-                .param("next", month.plusMonths(1).atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant())
+                .param("start", java.sql.Timestamp.from(start.atStartOfDay(java.time.ZoneOffset.UTC).toInstant()))
+                .param("next", java.sql.Timestamp.from(month.plusMonths(1).atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant()))
                 .query(CustomsCase.class).list();
         var customsByClient = customs.stream().collect(java.util.stream.Collectors.groupingBy(CustomsCase::clientId));
         var clients = new java.util.HashSet<Long>(); clients.addAll(grouped.keySet()); clients.addAll(customsByClient.keySet());

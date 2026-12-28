@@ -148,6 +148,7 @@ services:
       timeout: 4s
       retries: 20
       start_period: 45s
+    networks: [data]
 
 volumes:
   billing-data:

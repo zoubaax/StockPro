@@ -9,6 +9,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 @WebServlet("/logout")
@@ -17,6 +19,9 @@ public class LogoutServlet extends HttpServlet {
 
     @Inject
     private OpenIdContext oidc;
+
+    @Inject
+    private OidcConfig config;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
@@ -51,7 +56,12 @@ public class LogoutServlet extends HttpServlet {
             return;
         }
         String logoutEndpoint = oidc.getProviderMetadata().getString("end_session_endpoint");
+        String idToken = oidc.getIdentityToken().getToken();
+        String returnToApp = request.getRequestURL().toString().replaceFirst("/logout$", "/?loggedOut=1");
         session.invalidate();
-        response.sendRedirect(logoutEndpoint);
+        response.sendRedirect(logoutEndpoint
+                + "?id_token_hint=" + URLEncoder.encode(idToken, StandardCharsets.UTF_8)
+                + "&post_logout_redirect_uri=" + URLEncoder.encode(returnToApp, StandardCharsets.UTF_8)
+                + "&client_id=" + URLEncoder.encode(config.getClientId(), StandardCharsets.UTF_8));
     }
 }
