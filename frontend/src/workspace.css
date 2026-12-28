@@ -92,7 +92,10 @@ label {font-size:13px; font-weight:600; color:#426057; display:grid; gap:7px; mi
 input,select {width:100%; min-width:0; padding:10px; border:1px solid #d0d5dd; border-radius:8px; background:white; color:#17202b; font-weight:400; font-family:inherit; font-size:15px; height:43px}
 input:focus,select:focus {outline:2px solid #f0783233; border-color:#e58b56}
 .buttons,.pager,td button,.file {color:#475467; font-size:14px; font-weight:600}
-.buttons button:hover:not(.action),td button:hover,.file:hover {text-decoration:underline}
+.buttons button:not(.action),td button:not(.action),.pager button,.secondary {display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:36px; padding:7px 11px; border:1px solid #d9e0e7; border-radius:8px; background:#fff; color:#344054; font-size:13px; font-weight:600; transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
+.buttons button:not(.action):hover,td button:not(.action):hover,.pager button:hover,.secondary:hover {background:#f8fafc; border-color:#b8c4d0; color:#17664d; text-decoration:none}
+.buttons button[aria-pressed="true"] {background:#edf7f2; border-color:#b7d7c6; color:#17664d}
+.buttons button:not(.action):focus-visible,td button:focus-visible,.pager button:focus-visible,.secondary:focus-visible {outline:3px solid #f0783244; outline-offset:2px}
 .scroll {overflow-x:auto}
 .order-facts {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:0 24px; margin-bottom:22px}
 .order-facts div {display:block; padding:12px 0; border-top:1px solid #edf0ec}
@@ -103,6 +106,10 @@ table {width:100%; border-collapse:collapse; text-align:left; font-size:14px}
 td,th {padding:15px 12px; border-bottom:1px solid #e7ece6; overflow-wrap:anywhere; min-width:90px}
 th {background:#f8f9fb; color:#667085; font-size:12px; text-transform:uppercase; letter-spacing:.35px}
 td .buttons {min-width:150px; gap:10px}
+.edit-action {display:inline-flex; align-items:center; gap:7px; padding:6px 9px; border-radius:7px; color:#475467; font-weight:600; transition:background .15s,color .15s}
+.edit-action svg {width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
+.edit-action:hover {background:#f2f4f7; color:#17664d}
+.edit-action:focus-visible {outline:3px solid #f07832; outline-offset:2px}
 .pager {margin:20px 0 0}
 details {margin:12px 0; font-size:14px}
 summary {cursor:pointer; font-weight:600; padding:10px; background:#f3f6f2; border-radius:8px}

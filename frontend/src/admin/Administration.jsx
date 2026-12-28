@@ -4,6 +4,15 @@ import { Field, Modal, Pager, SaveForm, Status } from '../catalog/Controls'
 
 const roles = ['ADMIN', 'CHEF_ENTREPOT', 'PREPARATEUR', 'ACHETEUR', 'TRANSITAIRE', 'COMPTABLE', 'CLIENT']
 
+function EditAction({ onClick, item }) {
+  return <button className="edit-action" aria-label={`Edit ${item}`} title={`Edit ${item}`} onClick={onClick}>
+    <svg aria-hidden="true" viewBox="0 0 20 20" focusable="false">
+      <path d="M11.8 4.1 15.9 8.2M3.5 16.5l3.4-.7 8.5-8.5a1.8 1.8 0 0 0-2.5-2.5l-8.5 8.5-.9 3.2Z" />
+    </svg>
+    <span>Edit</span>
+  </button>
+}
+
 function AccountEditor({ item, clients, warehouses, done }) {
   async function save(form) {
     const role = form.get('role')
@@ -87,18 +96,18 @@ export default function Administration() {
           {users.data.items.map(user => <tr key={user.id}><td><strong>{user.username}</strong><small>{user.email}</small></td>
             <td>{user.roles.join(', ') || 'No role'}</td><td>{clients.data?.find(c => c.id === user.clientId)?.name ?? '—'}</td>
             <td>{user.warehouseIds.map(id => warehouses.data?.find(w => w.id === id)?.code ?? id).join(', ') || '—'}</td>
-            <td>{user.enabled ? 'Enabled' : 'Disabled'}</td><td><button onClick={() => setModal({ kind: 'Users', item: user })}>Edit</button></td>
+            <td>{user.enabled ? 'Enabled' : 'Disabled'}</td><td><EditAction item={user.username} onClick={() => setModal({ kind: 'Users', item: user })}/></td>
           </tr>)}</tbody></table></div> : <p>No users found.</p>)}
         <Pager page={page} more={users.data?.more} change={setPage}/>
       </> : section === 'Clients' ? <>
         <Status query={clients}/>{clients.data && (clients.data.length ? <div className="scroll"><table><thead><tr><th>Code</th><th>Client</th><th /></tr></thead><tbody>
           {clients.data.map(item => <tr key={item.id}><td>{item.code}</td><td>{item.name}</td>
-            <td><button onClick={() => setModal({ kind: 'Clients', item })}>Edit</button></td></tr>)}
+            <td><EditAction item={item.name} onClick={() => setModal({ kind: 'Clients', item })}/></td></tr>)}
         </tbody></table></div> : <p>No clients found.</p>)}
       </> : <>
         <Status query={warehouses}/>{warehouses.data && (warehouses.data.length ? <div className="scroll"><table><thead><tr><th>Code</th><th>Warehouse</th><th /></tr></thead><tbody>
           {warehouses.data.map(item => <tr key={item.id}><td>{item.code}</td><td>{item.name}</td>
-            <td><button onClick={() => setModal({ kind: 'Warehouses', item })}>Edit</button></td></tr>)}
+            <td><EditAction item={item.name} onClick={() => setModal({ kind: 'Warehouses', item })}/></td></tr>)}
         </tbody></table></div> : <p>No warehouses found.</p>)}
       </>}
     </section>

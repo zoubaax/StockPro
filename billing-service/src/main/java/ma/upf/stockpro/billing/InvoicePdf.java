@@ -24,12 +24,14 @@ public class InvoicePdf {
             try (var c = new PDPageContentStream(document, page)) {
                 var invoice = detail.invoice();
                 fill(c, 24, 24, 564, 744, 0.055f, 0.20f, 0.39f);
-                text(c, bold, 23, 52, 753, "STOCKPRO");
-                text(c, regular, 9, 52, 738, "INVENTORY & LOGISTICS");
+                documentIcon(c, 52, 758);
+                text(c, bold, 23, 82, 753, "STOCKPRO");
+                text(c, regular, 9, 82, 738, "INVENTORY & LOGISTICS");
                 text(c, bold, 24, 410, 752, "INVOICE");
                 text(c, regular, 9, 410, 735, "No. " + invoice.id().toString().substring(0, 8).toUpperCase());
 
                 fill(c, 52, 630, 491, 78, 0.95f, 0.965f, 0.98f);
+                circle(c, 78, 680, 5, 0.12f, 0.38f, 0.32f);
                 label(c, bold, "BILL TO", 68, 685);
                 value(c, bold, "Client " + invoice.clientId(), 68, 666);
                 label(c, bold, "BILLING PERIOD", 265, 685);
@@ -52,7 +54,8 @@ public class InvoicePdf {
                 }
                 int summaryY = Math.max(215, y - 12);
                 fill(c, 52, summaryY - 78, 491, 82, 0.95f, 0.965f, 0.98f);
-                label(c, bold, "PAYMENT SUMMARY", 68, summaryY - 16);
+                coinIcon(c, 70, summaryY - 17);
+                label(c, bold, "PAYMENT SUMMARY", 83, summaryY - 16);
                 text(c, regular, 10, 68, summaryY - 37, "Paid to date");
                 rightText(c, regular, 10, 526, summaryY - 37, money(invoice.paidAmount()) + " " + invoice.currency());
                 text(c, bold, 12, 68, summaryY - 62, "BALANCE DUE");
@@ -84,5 +87,16 @@ public class InvoicePdf {
     }
     private void rule(PDPageContentStream c, float x1, float y1, float x2, float y2, float r, float g, float b) throws IOException {
         c.setStrokingColor(r, g, b); c.setLineWidth(0.6f); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+    }
+    private void documentIcon(PDPageContentStream c, float x, float y) throws IOException {
+        c.setStrokingColor(1f, 1f, 1f); c.setLineWidth(1.5f); c.addRect(x, y - 17, 18, 23); c.stroke();
+        c.moveTo(x + 4, y - 1); c.lineTo(x + 14, y - 1); c.moveTo(x + 4, y - 5); c.lineTo(x + 14, y - 5);
+        c.moveTo(x + 4, y - 9); c.lineTo(x + 11, y - 9); c.stroke();
+    }
+    private void coinIcon(PDPageContentStream c, float x, float y) throws IOException {
+        c.setStrokingColor(0.12f, 0.38f, 0.32f); c.setLineWidth(1.2f);
+        c.addRect(x - 5, y - 5, 10, 10); c.stroke();
+        c.setNonStrokingColor(0.12f, 0.38f, 0.32f);
+        text(c, new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD), 7, (int)x - 2, (int)y - 2, "$ ");
     }
 }
