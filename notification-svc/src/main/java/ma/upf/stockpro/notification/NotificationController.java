@@ -37,15 +37,26 @@ public class NotificationController {
     // Stable IDs make producer retries safe without exposing another recipient's history.
     @PostMapping
     @ResponseStatus(ACCEPTED)
-    public void publish(@Valid @RequestBody Input input) {
+    public org.springframework.http.ResponseEntity<Void> publish(@Valid @RequestBody Input input) {
         String id = input.eventId() + ":" + input.recipient();
         try {
-            db.insert(new Notification(id, input.recipient(), input.title(), input.message(), Instant.now(), null));
+            Instant created = Instant.now();
+            var notice = new Notification(id, input.recipient(), input.title(), input.message(), created, null);
+            var document = new org.bson.Document();
+            db.getConverter().write(notice, document);
+            String preview = input.title() + ": " + input.message();
+            document.put("simulatedSms", new org.bson.Document("recipient", input.recipient())
+                    .append("text", preview.substring(0, preview.offsetByCodePoints(0,
+                            Math.min(160, preview.codePointCount(0, preview.length())))))
+                    .append("sentAt", java.util.Date.from(created)));
+            db.insert(document, "notifications");
+            return org.springframework.http.ResponseEntity.accepted().header("X-Notification-Created", "true").build();
         } catch (org.springframework.dao.DuplicateKeyException duplicate) {
             Notification previous = db.findById(id, Notification.class);
             if (previous == null || !previous.title().equals(input.title()) || !previous.message().equals(input.message()))
                 throw new ResponseStatusException(CONFLICT, "Event already exists with different content.");
         }
+        return org.springframework.http.ResponseEntity.accepted().build();
     }
 
     @GetMapping

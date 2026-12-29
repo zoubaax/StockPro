@@ -15,6 +15,7 @@ public class NotificationResource {
     @GET public Response history(@QueryParam("page") @DefaultValue("0") int page,
             @QueryParam("size") @DefaultValue("25") int size) {
         if(page<0 || page>10000 || size<1 || size>100) throw new CatalogException(400,"Invalid pagination.");
+        request.getSession().setAttribute("notificationSubject", request.getUserPrincipal().getName());
         return forward("?page="+page+"&size="+size,"GET");
     }
     @PATCH @Path("{id}/read") public Response read(@PathParam("id") String id) {

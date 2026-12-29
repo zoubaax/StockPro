@@ -1,5 +1,5 @@
 import Notifications from './notifications/Notifications'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSession } from './useSession'
 import { routes, signOut } from './session'
 import { roles, metrics } from './roles'
@@ -187,6 +187,35 @@ const icons = {
 }
 
 function Dashboard({ session, refresh }) {
+  const [unread, setUnread] = useState(0)
+  const [revision, setRevision] = useState(0)
+  useEffect(() => {
+    let socket, retry, stopped = false
+    const url = new URL('./notifications/live', window.location.href)
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+    async function connect() {
+      try {
+        const response = await fetch('./api/v1/notifications?size=1', { cache: 'no-store' })
+        if (stopped || response.status === 401) return
+        if (!response.ok) throw new Error()
+        socket = new WebSocket(url)
+        socket.onopen = socket.onmessage = () => setRevision(value => value + 1)
+        socket.onclose = () => { if (!stopped) retry = setTimeout(connect, 5000) }
+      } catch {
+        if (!stopped) retry = setTimeout(connect, 5000)
+      }
+    }
+    connect()
+    return () => { stopped = true; clearTimeout(retry); socket?.close() }
+  }, [])
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('./api/v1/notifications?size=100', { signal: controller.signal, cache: 'no-store' })
+      .then(response => response.ok ? response.json() : [])
+      .then(rows => setUnread(rows.filter(item => !item.readAt).length))
+      .catch(() => {})
+    return () => controller.abort()
+  }, [revision])
   const role = session.overview.role
   const [page, setPage] = useState('Overview')
   const [open, setOpen] = useState(false)
@@ -220,6 +249,7 @@ function Dashboard({ session, refresh }) {
       <nav aria-label="Workspace">{pages.map(name =>
         <button key={name} aria-current={page === name ? 'page' : undefined} onClick={() => navigate(name)}>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d={icons[name]} /></svg>{name}
+          {name === 'Notifications' && unread > 0 && <span className="ml-auto rounded-full bg-orange-100 px-2 py-0.5 text-xs text-orange-800">{unread}</span>}
         </button>)}</nav>
       <div className="account"><strong>{roles[role]?.name}</strong>
         <small>Account #{session.identity.id}</small>
@@ -233,7 +263,7 @@ function Dashboard({ session, refresh }) {
         <div className="topbar-account"><span className="session-indicator" />Signed in <span className="topbar-divider" />
           <strong>#{session.identity.id}</strong></div>
       </div>
-      {page === 'Notifications' ? <Notifications /> : page === 'Articles' ? <Articles role={role} /> :
+      {page === 'Notifications' ? <Notifications revision={revision} onRead={() => setRevision(value => value + 1)} /> : page === 'Articles' ? <Articles role={role} /> :
         page === 'Receptions' ? <Receptions role={role} /> :
         page === 'Shipments' ? <Shipments role={role} /> :
         page === 'Packing' ? <Packing role={role} /> :

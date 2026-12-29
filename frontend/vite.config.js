@@ -14,8 +14,8 @@ export default defineConfig(({ command, mode }) => {
   if (!STOCKPRO_APP_URL) throw new Error('Set STOCKPRO_APP_URL in the project .env')
   const backend = new URL(STOCKPRO_APP_URL)
   const base = backend.pathname.replace(/\/?$/, '/')
-  const proxy = Object.fromEntries(['api/', 'login', 'logout', 'uploads'].map(route => [
-    base + route, { target: backend.origin, changeOrigin: true },
+  const proxy = Object.fromEntries(['notifications/live', 'api/', 'login', 'logout', 'uploads'].map(route => [
+    base + route, { target: backend.origin, changeOrigin: true, ws: route === "notifications/live" },
   ]))
   return { plugins, base, server: { proxy } }
 })
