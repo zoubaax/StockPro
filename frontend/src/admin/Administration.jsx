@@ -5,8 +5,8 @@ import { Field, Modal, Pager, SaveForm, Status } from '../catalog/Controls'
 const roles = ['ADMIN', 'CHEF_ENTREPOT', 'PREPARATEUR', 'ACHETEUR', 'TRANSITAIRE', 'COMPTABLE', 'CLIENT']
 
 function EditAction({ onClick, item }) {
-  return <button className="edit-action" aria-label={`Edit ${item}`} title={`Edit ${item}`} onClick={onClick}>
-    <svg aria-hidden="true" viewBox="0 0 20 20" focusable="false">
+  return <button className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:border-emerald-700/30 hover:bg-slate-50 hover:text-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500" aria-label={`Edit ${item}`} title={`Edit ${item}`} onClick={onClick}>
+    <svg className="h-4 w-4 fill-none stroke-current stroke-[1.7]" aria-hidden="true" viewBox="0 0 20 20" focusable="false">
       <path d="M11.8 4.1 15.9 8.2M3.5 16.5l3.4-.7 8.5-8.5a1.8 1.8 0 0 0-2.5-2.5l-8.5 8.5-.9 3.2Z" />
     </svg>
     <span>Edit</span>
@@ -83,7 +83,7 @@ export default function Administration() {
   const title = section === 'Users' ? 'Users and roles' : section
   return <>
     <div className="heading"><div><div className="eyebrow">Administration · F-33</div><h1>{title}</h1></div>
-      <button className="action" onClick={() => setModal({ kind: section, item: null })}>+ Add {section === 'Users' ? 'user' : section.slice(0, -1).toLowerCase()}</button>
+      <button className="action inline-flex items-center gap-2" onClick={() => setModal({ kind: section, item: null })}><svg className="h-4 w-4 fill-none stroke-current stroke-2" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>Add {section === 'Users' ? 'user' : section.slice(0, -1).toLowerCase()}</button>
     </div>
     <section className="panel">
       <div className="buttons">{['Users', 'Clients', 'Warehouses'].map(value =>

@@ -1,4 +1,31 @@
 services:
+  notification-db:
+    image: mongo:7
+    volumes:
+      - notification-data:/data/db
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  notification-svc:
+    build: ./notification-svc
+    environment:
+      STOCKPRO_NOTIFICATION_MONGO_URI: mongodb://notification-db:27017/stockpro_notifications
+      STOCKPRO_OIDC_ISSUER: ${STOCKPRO_OIDC_ISSUER}
+      STOCKPRO_OIDC_CLIENT_ID: ${STOCKPRO_OIDC_CLIENT_ID}
+      STOCKPRO_OIDC_JWK_SET_URI: http://keycloak:8080/realms/stockpro/protocol/openid-connect/certs
+    ports:
+      - "127.0.0.1:8095:8095"
+    networks: [data]
+    depends_on:
+      notification-db:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
   billing-db:
     image: postgres:16-alpine
     environment:
@@ -151,6 +178,7 @@ services:
     networks: [data]
 
 volumes:
+  notification-data:
   billing-data:
   keycloak-data:
   core-data:

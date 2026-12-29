@@ -84,6 +84,19 @@ def main():
     billing_mapping = "users/" + account["id"] + "/role-mappings/clients/" + billing_resource
     if billing_role not in {r["name"] for r in call(billing_mapping)}:
         call(billing_mapping, "POST", [call(billing_roles + "/" + billing_role)])
+    notification = "notification-svc"
+    if not client(notification):
+        call("clients", "POST", {"clientId": notification, "protocol": "openid-connect", "enabled": True,
+                                  "bearerOnly": True, "standardFlowEnabled": False,
+                                  "directAccessGrantsEnabled": False})
+    notification_resource = client(notification)["id"]
+    notification_roles = "clients/" + notification_resource + "/roles"
+    notification_role = "notifications.publish"
+    if notification_role not in {r["name"] for r in call(notification_roles)}:
+        call(notification_roles, "POST", {"name": notification_role})
+    notification_mapping = "users/" + account["id"] + "/role-mappings/clients/" + notification_resource
+    if notification_role not in {r["name"] for r in call(notification_mapping)}:
+        call(notification_mapping, "POST", [call(notification_roles + "/" + notification_role)])
     management = client("realm-management")
     if not management:
         raise SystemExit("Keycloak realm-management client not found.")
@@ -97,7 +110,7 @@ def main():
             call(admin_mapping, "POST", [management_roles[role_name]])
     token("stockpro", grant_type="client_credentials", client_id=core["clientId"],
           client_secret=env["STOCKPRO_OIDC_SECRET"])
-    print("StockPro server client has admin, procurement, inventory and billing service roles configured.")
+    print("StockPro server client has admin, procurement, inventory, billing and notification service roles configured.")
 
 
 if __name__ == "__main__":
