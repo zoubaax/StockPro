@@ -149,3 +149,12 @@ dialog .heading button {font-size:24px}
   .stat-card > strong {font-size:25px}
   .stat-card > strong.stat-text {font-size:17px}
 }
+
+body:has(.article-drawer[open]) {overflow:hidden}
+dialog.article-drawer {position:fixed; inset:0 0 0 auto; margin:0; padding:0; width:min(100vw, clamp(440px,38vw,620px)); max-width:none; height:100dvh; max-height:none; border-radius:0; overflow:hidden}
+.article-drawer::backdrop {background:rgb(15 23 42 / 34%)}
+.article-drawer .editor {grid-template-columns:minmax(0,1fr)}
+@media(prefers-reduced-motion:no-preference) {
+  .article-drawer[open] {animation:article-slide .22s ease-out}
+  @keyframes article-slide {from {transform:translateX(100%)}}
+}

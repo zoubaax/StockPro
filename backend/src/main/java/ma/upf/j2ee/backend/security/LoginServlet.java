@@ -11,6 +11,9 @@ import java.io.IOException;
 public class LoginServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        response.sendRedirect(request.getContextPath() + "/");
+        var session = request.getSession(false);
+        boolean portal = session != null && Boolean.TRUE.equals(session.getAttribute("returnToWarehousePortal"));
+        if (portal) session.removeAttribute("returnToWarehousePortal");
+        response.sendRedirect(request.getContextPath() + (portal ? "/internal/receiving" : "/"));
     }
 }

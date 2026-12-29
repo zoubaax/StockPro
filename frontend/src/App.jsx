@@ -62,7 +62,7 @@ function Welcome({ status, refresh }) {
       <h1>{title}</h1>
       <p>{description}</p>
       {status === 'anonymous' && <>
-        <a className="primary" href={routes.login}>Sign in with Keycloak <span aria-hidden="true">→</span></a>
+        <a className="primary" href={routes.login} onClick={() => sessionStorage.setItem('stockpro.returnPage', window.location.pathname)}>Sign in with Keycloak <span aria-hidden="true">→</span></a>
         <small>Use your StockPro username and password on the next page.</small>
       </>}
       {status === 'error' && <button className="primary" onClick={refresh}>Try again</button>}
@@ -217,7 +217,7 @@ function Dashboard({ session, refresh }) {
     return () => controller.abort()
   }, [revision])
   const role = session.overview.role
-  const [page, setPage] = useState('Overview')
+  const [path, setPath] = useState(window.location.pathname)
   const [open, setOpen] = useState(false)
   const pages = ['Overview']
   if (['ADMIN', 'CHEF_ENTREPOT', 'CLIENT'].includes(role)) pages.push('Articles')
@@ -235,9 +235,36 @@ function Dashboard({ session, refresh }) {
   if (role === 'ADMIN') pages.push('Administration', 'Audit log')
   pages.push('Notifications', 'My access')
 
+  const urlFor = name => new URL(name === 'Overview' ? './' : name.toLowerCase().replaceAll(' ', '-'), window.location.href).pathname
+  const page = pages.find(name => urlFor(name) === path) ?? 'Overview'
+
+  useEffect(() => {
+    function restore() {
+      setOpen(false)
+      setPath(window.location.pathname)
+    }
+    window.addEventListener('popstate', restore)
+    return () => window.removeEventListener('popstate', restore)
+  }, [])
+
+  useEffect(() => {
+    const pending = sessionStorage.getItem('stockpro.returnPage')
+    sessionStorage.removeItem('stockpro.returnPage')
+    const target = pages.find(name => urlFor(name) === pending)
+    if (target && page === 'Overview') {
+      window.history.replaceState(null, '', pending)
+      setPath(pending)
+    } else if (path !== urlFor(page)) {
+      window.history.replaceState(null, '', urlFor(page))
+      setPath(urlFor(page))
+    }
+  }, [path, role])
+
   function navigate(next) {
     setOpen(false)
-    setPage(next)
+    const target = urlFor(next)
+    if (target !== path) window.history.pushState(null, '', target)
+    setPath(target)
     if (next === 'Overview') refresh()
   }
 
@@ -251,6 +278,9 @@ function Dashboard({ session, refresh }) {
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d={icons[name]} /></svg>{name}
           {name === 'Notifications' && unread > 0 && <span className="ml-auto rounded-full bg-orange-100 px-2 py-0.5 text-xs text-orange-800">{unread}</span>}
         </button>)}</nav>
+      {['ADMIN', 'CHEF_ENTREPOT', 'PREPARATEUR'].includes(role) &&
+        <a className="mb-4 rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+          href="./internal/receiving">Warehouse portal</a>}
       <div className="account"><strong>{roles[role]?.name}</strong>
         <small>Account #{session.identity.id}</small>
         <SignOut />

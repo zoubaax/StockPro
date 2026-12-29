@@ -36,7 +36,6 @@ import java.util.concurrent.TimeUnit;
 @Stateless
 @Interceptors(AuditInterceptor.class)
 @RolesAllowed("ACHETEUR")
-@TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
 @Path("procurement")
 @Consumes("application/json")
 @Produces("application/json")

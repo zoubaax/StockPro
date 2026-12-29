@@ -58,9 +58,11 @@ public class InvoicePdf {
                 label(c, bold, "PAYMENT SUMMARY", 83, summaryY - 16);
                 text(c, regular, 10, 68, summaryY - 37, "Paid to date");
                 rightText(c, regular, 10, 526, summaryY - 37, money(invoice.paidAmount()) + " " + invoice.currency());
-                text(c, bold, 12, 68, summaryY - 62, "BALANCE DUE");
-                rightText(c, bold, 12, 526, summaryY - 62,
-                        money(invoice.totalAmount().subtract(invoice.paidAmount())) + " " + invoice.currency());
+                text(c, regular, 10, 68, summaryY - 52, "Credits");
+                rightText(c, regular, 10, 526, summaryY - 52, money(invoice.creditedAmount()) + " " + invoice.currency());
+                text(c, bold, 12, 68, summaryY - 69, "BALANCE DUE");
+                rightText(c, bold, 12, 526, summaryY - 69,
+                        money(invoice.totalAmount().subtract(invoice.paidAmount()).subtract(invoice.creditedAmount())) + " " + invoice.currency());
                 rule(c, 52, summaryY - 87, 543, summaryY - 87, 0.12f, 0.38f, 0.32f);
                 text(c, bold, 11, 68, summaryY - 104, "TOTAL INVOICE");
                 rightText(c, bold, 14, 526, summaryY - 105, money(invoice.totalAmount()) + " " + invoice.currency());

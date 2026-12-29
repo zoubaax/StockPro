@@ -78,7 +78,7 @@ docker compose up -d --build --wait billing-db douane-soap billing-service
 
 The customs WSDL is served at `http://127.0.0.1:8085/services/customs?wsdl`; the quote operation accepts a 6–10 digit tariff code, ISO alpha-2 origin and declared value in MAD. The duty schedule is demonstration data, clearly returned with `simulated=true`, and must not be used for actual customs declarations.
 
-COMPTABLE users add or pause approved recurring monthly charges per client and can generate a period’s invoices. The billing service also runs an idempotent monthly generation job. CLIENT users see their own invoices, payment records and downloadable PDFs. Payments store an amount and reference; no external payment processor is connected. TRANSITAIRE users can submit customs cases. If SOAP is unavailable, the case remains `EN_ATTENTE_DOUANE` and retries through a Resilience4j circuit breaker. Successful customs quotes are included in the client’s invoice for that month. The core refreshes unpaid invoice counts from billing before an outbound order is prepared or submitted.
+COMPTABLE users add or pause approved recurring monthly charges per client and can generate a period’s invoices. WildFly sends warehouse usage to billing at 00:10 UTC on the first day of each month for the previous month. Manual and scheduled generation both create at most one invoice per client and month. The demo rates in MAD are configurable through Compose: STOCKPRO_STORAGE_RATE (2.00 per occupied location per UTC day), STOCKPRO_PICKING_RATE (5.00 per distinct order line picked during the month), and STOCKPRO_SHIPPING_RATE (30.00 per departure). Storage uses the movement ledger, including balances carried into the month. A location occupied for any part of a day counts once per client. Generate completed months only, since issued invoices are preserved. CLIENT users see their own invoices, payment records and downloadable PDFs. Payments store an amount and reference; no external payment processor is connected. TRANSITAIRE users can submit customs cases. If SOAP is unavailable, the case remains `EN_ATTENTE_DOUANE` and retries through a Resilience4j circuit breaker. Successful customs quotes are included in the client’s invoice for that month. The core refreshes unpaid invoice counts from billing before an outbound order is prepared or submitted.
 
 ## WildFly in IntelliJ
 
@@ -259,3 +259,67 @@ Keep the local Docker database for the offline grading setup. For optional hoste
 - `STOCKPRO_DB_USER` and `STOCKPRO_DB_PASSWORD` from the hosted database role
 
 Use a trusted CA certificate for the JDBC connection. Keep credentials out of the URL. Each environment has independent data. Automatic JPA schema creation is disabled. See the [database design and migration setup](docs/database.md) for entity relationships, assumptions and migration instructions.
+
+## Internal warehouse portal
+
+Open `/stockpro/internal/receiving` or use **Warehouse portal** in the dashboard
+sidebar. Managers can inspect receipts in their warehouse scope. Preparers can
+inspect receipts assigned to them. Administrators can view the receipt lists.
+The French and English JSP screens let staff enter counts, review the putaway
+plan, and confirm accepted units into stock.
+
+## API gateway and service discovery
+
+Start the gateway and its four registered services from the project root:
+
+```sh
+docker compose up -d --build --wait api-gateway procurement-svc inventory-svc billing-service notification-svc
+```
+
+The gateway listens on localhost:8090. Eureka's registry is at localhost:8761.
+If inventory or procurement are already running as local Java processes, stop
+them before Compose starts their containers on the same ports. WildFly still
+serves the browser dashboard and its session API on port 8080.
+
+Use a Keycloak Bearer token and the service's existing permissions for these routes:
+
+| Service | Example URL path |
+| --- | --- |
+| Procurement | `/services/procurement-svc/api/v1/suppliers` |
+| Inventory | `/services/inventory-svc/api/v1/inventory/alerts` |
+| Billing | `/services/billing-service/api/v1/billing/invoices` |
+| Notifications | `/services/notification-svc/api/v1/notifications` |
+
+The gateway resolves each route through Eureka, forwards the token, and adds an
+`X-Correlation-Id` header. It blocks the internal outbox endpoints. The local
+gateway allows 100 requests per authenticated subject per fixed UTC minute.
+The counter lives in the gateway instance. Use a shared counter before running
+multiple gateway replicas.
+
+Standalone service builds can opt into discovery with
+`STOCKPRO_DISCOVERY_ENABLED=true`, `STOCKPRO_DISCOVERY_URL`, and
+`STOCKPRO_DISCOVERY_HOST`. The advertised hostname must be reachable from the
+gateway.
+
+## Local monitoring
+
+Start the application stack first, then run:
+
+```sh
+docker compose up -d prometheus grafana stockpro-metrics
+```
+
+Open the [StockPro service overview](http://localhost:3000/d/stockpro-overview)
+and [Prometheus targets](http://localhost:9090/targets). Grafana is a read-only
+local viewer and both published monitoring ports are bound to loopback.
+
+Prometheus scrapes the six Spring services, WildFly and Keycloak. It also reads
+Artemis queue counts and checks the customs WSDL through the dependency exporter.
+Only the inventory, notification, refresh and dead-letter queues are exported.
+The dashboard shows Spring HTTP traffic and p95 latency from Actuator histograms.
+Send a few app requests and allow two scrape intervals for the rate charts.
+
+WildFly must be running with metrics enabled on port 9990, as in the local
+standalone configuration. The scrape uses Docker Desktop's
+`host.docker.internal`. On Linux, configure that hostname or change the target
+to an address reachable from Prometheus.

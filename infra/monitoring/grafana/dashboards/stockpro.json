@@ -1,0 +1,307 @@
+{
+  "uid": "stockpro-overview",
+  "title": "StockPro \u00b7 Service overview",
+  "tags": [
+    "stockpro",
+    "operations"
+  ],
+  "schemaVersion": 39,
+  "editable": false,
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Service status",
+      "description": "Scrape status and broker and customs endpoint probes.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "stockpro-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "red"
+              },
+              {
+                "value": 1,
+                "color": "green"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (service) (up{job!=\"dependencies\"} or stockpro_dependency_up{service=~\"artemis|douane-soap\"})",
+          "legendFormat": "{{service}}",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "stockpro-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Requests per second",
+      "description": "Application traffic, excluding Actuator and Eureka registration. Counts are per service.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "stockpro-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (service) (rate(http_server_requests_seconds_count{uri!~\"/actuator.*|/eureka.*\"}[2m]))",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "stockpro-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Request latency \u00b7 p95",
+      "description": "95th percentile request duration per Spring service over the last two minutes.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "stockpro-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (service,le) (rate(http_server_requests_seconds_bucket{uri!~\"/actuator.*|/eureka.*\"}[2m])))",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "stockpro-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Server errors \u00b7 last 5 minutes",
+      "description": "HTTP 5xx responses per Spring service. Empty charts indicate no matching samples.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "stockpro-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (service) (increase(http_server_requests_seconds_count{status=~\"5..\"}[5m])) or (0 * sum by (service) (up{job=\"spring\"}))",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "stockpro-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "JMS queue depth",
+      "description": "Messages currently held by Artemis, including the dead-letter queue.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "stockpro-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "stockpro_jms_queue_messages",
+          "legendFormat": "{{queue}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "stockpro-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "WildFly active requests",
+      "description": "Concurrent requests reported by the WildFly request controller.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "stockpro-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "wildfly_request_controller_active_requests",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "stockpro-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Spring JVM heap",
+      "description": "Used JVM heap per Spring service.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "stockpro-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (service) (jvm_memory_used_bytes{area=\"heap\"})",
+          "legendFormat": "{{service}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "stockpro-prometheus"
+          }
+        }
+      ]
+    }
+  ]
+}

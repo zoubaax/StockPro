@@ -1,4 +1,132 @@
 services:
+  prometheus:
+    image: prom/prometheus:v3.13.0
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks: [data]
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/monitoring/grafana/dashboards:/etc/grafana/stockpro-dashboards:ro
+    depends_on: [prometheus]
+    networks: [data]
+
+  stockpro-metrics:
+    image: python:3.12-alpine
+    user: "65534:65534"
+    command: ["python", "-B", "/app/dependencies.py"]
+    environment:
+      ARTEMIS_USER: ${STOCKPRO_ARTEMIS_USER:-stockpro}
+      ARTEMIS_PASSWORD: ${STOCKPRO_ARTEMIS_PASSWORD:?Run infra/keycloak/init-env.sh}
+    volumes:
+      - ./infra/monitoring/dependencies.py:/app/dependencies.py:ro
+    depends_on: [artemis, douane-soap]
+    networks: [data]
+
+  discovery-server:
+    build: ./discovery-server
+    ports:
+      - "127.0.0.1:8761:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8761/actuator/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+    networks: [data]
+
+  api-gateway:
+    build: ./api-gateway
+    environment:
+      STOCKPRO_DISCOVERY_URL: http://discovery-server:8761/eureka/
+      STOCKPRO_OIDC_ISSUER: ${STOCKPRO_OIDC_ISSUER:?Run infra/keycloak/init-env.sh}
+      STOCKPRO_OIDC_JWK_SET_URI: http://keycloak:8080/realms/stockpro/protocol/openid-connect/certs
+    ports:
+      - "127.0.0.1:8090:8090"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8090/actuator/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks: [data]
+
+  procurement-svc:
+    build: ./procurement-svc
+    environment:
+      STOCKPRO_PROCUREMENT_BIND: 0.0.0.0
+      STOCKPRO_PROCUREMENT_DB_URL: jdbc:postgresql://procurement-db:5432/stockpro_procurement
+      STOCKPRO_PROCUREMENT_DB_PASSWORD: ${STOCKPRO_PROCUREMENT_DB_PASSWORD:?Run infra/keycloak/init-env.sh}
+      STOCKPRO_OIDC_ISSUER: ${STOCKPRO_OIDC_ISSUER:?Run infra/keycloak/init-env.sh}
+      STOCKPRO_OIDC_CLIENT_ID: ${STOCKPRO_OIDC_CLIENT_ID:?Run infra/keycloak/init-env.sh}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/stockpro/protocol/openid-connect/certs
+      STOCKPRO_DISCOVERY_ENABLED: "true"
+      STOCKPRO_DISCOVERY_HOST: procurement-svc
+      STOCKPRO_DISCOVERY_URL: http://discovery-server:8761/eureka/
+    ports:
+      - "127.0.0.1:8092:8092"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8092/actuator/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+    depends_on:
+      procurement-db:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks: [data]
+
+  inventory-svc:
+    build: ./inventory-svc
+    environment:
+      STOCKPRO_INVENTORY_DB_URL: jdbc:postgresql://inventory-db:5432/stockpro_inventory
+      STOCKPRO_INVENTORY_DB_PASSWORD: ${STOCKPRO_INVENTORY_DB_PASSWORD:?Run infra/keycloak/init-env.sh}
+      STOCKPRO_ARTEMIS_URL: tcp://artemis:61616
+      STOCKPRO_ARTEMIS_USER: ${STOCKPRO_ARTEMIS_USER:-stockpro}
+      STOCKPRO_ARTEMIS_PASSWORD: ${STOCKPRO_ARTEMIS_PASSWORD:?Run infra/keycloak/init-env.sh}
+      STOCKPRO_OIDC_ISSUER: ${STOCKPRO_OIDC_ISSUER:?Run infra/keycloak/init-env.sh}
+      STOCKPRO_OIDC_CLIENT_ID: ${STOCKPRO_OIDC_CLIENT_ID:?Run infra/keycloak/init-env.sh}
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/stockpro/protocol/openid-connect/certs
+      STOCKPRO_DISCOVERY_ENABLED: "true"
+      STOCKPRO_DISCOVERY_HOST: inventory-svc
+      STOCKPRO_DISCOVERY_URL: http://discovery-server:8761/eureka/
+    ports:
+      - "127.0.0.1:8093:8093"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8093/actuator/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+    depends_on:
+      inventory-db:
+        condition: service_healthy
+      artemis:
+        condition: service_started
+      discovery-server:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks: [data]
+
   notification-db:
     image: mongo:7
     volumes:
@@ -13,6 +141,13 @@ services:
   notification-svc:
     build: ./notification-svc
     environment:
+      STOCKPRO_DISCOVERY_ENABLED: "true"
+      STOCKPRO_DISCOVERY_URL: http://discovery-server:8761/eureka/
+      STOCKPRO_DISCOVERY_HOST: notification-svc
+      SPRING_ARTEMIS_MODE: native
+      SPRING_ARTEMIS_BROKER_URL: tcp://artemis:61616
+      SPRING_ARTEMIS_USER: ${STOCKPRO_ARTEMIS_USER:-stockpro}
+      SPRING_ARTEMIS_PASSWORD: ${STOCKPRO_ARTEMIS_PASSWORD:?Run infra/keycloak/init-env.sh}
       SPRING_MAIL_HOST: mailhog
       STOCKPRO_OIDC_SECRET: ${STOCKPRO_OIDC_SECRET:?Run infra/keycloak/init-env.sh}
       STOCKPRO_ADMIN_URL: http://keycloak:8080/admin/realms/stockpro
@@ -24,7 +159,16 @@ services:
     ports:
       - "127.0.0.1:8095:8095"
     networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8095/actuator/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
     depends_on:
+      discovery-server:
+        condition: service_healthy
+      artemis-notification-setup:
+        condition: service_completed_successfully
       notification-db:
         condition: service_healthy
       keycloak:
@@ -61,7 +205,13 @@ services:
   billing-service:
     build: ./billing-service
     environment:
+      STOCKPRO_DISCOVERY_ENABLED: "true"
+      STOCKPRO_DISCOVERY_URL: http://discovery-server:8761/eureka/
+      STOCKPRO_DISCOVERY_HOST: billing-service
       STOCKPRO_BILLING_PORT: 8094
+      STOCKPRO_STORAGE_RATE: ${STOCKPRO_STORAGE_RATE:-2.00}
+      STOCKPRO_PICKING_RATE: ${STOCKPRO_PICKING_RATE:-5.00}
+      STOCKPRO_SHIPPING_RATE: ${STOCKPRO_SHIPPING_RATE:-30.00}
       STOCKPRO_BILLING_DB_URL: jdbc:postgresql://billing-db:5432/stockpro_billing
       STOCKPRO_BILLING_DB_USER: billing
       STOCKPRO_BILLING_DB_PASSWORD: ${STOCKPRO_BILLING_DB_PASSWORD:?Run infra/keycloak/init-env.sh}
@@ -69,10 +219,18 @@ services:
       STOCKPRO_OIDC_JWK_SET_URI: http://keycloak:8080/realms/stockpro/protocol/openid-connect/certs
       STOCKPRO_OIDC_ACCEPTED_ISSUERS: ${STOCKPRO_OIDC_ISSUER},http://keycloak:8080/realms/stockpro
       STOCKPRO_OIDC_CLIENT_ID: ${STOCKPRO_OIDC_CLIENT_ID:?Run infra/keycloak/init-env.sh}
+      STOCKPRO_CUSTOMS_MONTHLY_LIMIT: ${STOCKPRO_CUSTOMS_MONTHLY_LIMIT:-10000.00}
       STOCKPRO_CUSTOMS_URL: http://douane-soap:8085/services/customs
     ports:
       - "127.0.0.1:8094:8094"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8094/actuator/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
     depends_on:
+      discovery-server:
+        condition: service_healthy
       billing-db:
         condition: service_healthy
       douane-soap:
@@ -135,6 +293,19 @@ services:
       - artemis-data:/var/lib/artemis-instance
     networks: [data]
 
+  artemis-notification-setup:
+    image: apache/artemis:2.58.0-alpine
+    entrypoint: ["/bin/sh", "/setup-notifications.sh"]
+    environment:
+      ARTEMIS_USER: ${STOCKPRO_ARTEMIS_USER:-stockpro}
+      ARTEMIS_PASSWORD: ${STOCKPRO_ARTEMIS_PASSWORD:?Run infra/keycloak/init-env.sh}
+    depends_on:
+      artemis:
+        condition: service_started
+    volumes:
+      - ./infra/artemis/setup-notifications.sh:/setup-notifications.sh:ro
+    networks: [data]
+
   postgres:
     image: postgres:16-alpine
     environment:
@@ -161,6 +332,7 @@ services:
       STOCKPRO_APP_URL: ${STOCKPRO_APP_URL:?Run infra/keycloak/init-env.sh}
       STOCKPRO_OIDC_CLIENT_ID: ${STOCKPRO_OIDC_CLIENT_ID:?Run infra/keycloak/init-env.sh}
       KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
       STOCKPRO_OIDC_SECRET: ${STOCKPRO_OIDC_SECRET:?Run infra/keycloak/init-env.sh}
       DEMO_ADMIN: ${DEMO_ADMIN:?Run infra/keycloak/init-env.sh}
       DEMO_CHEF_ENTREPOT: ${DEMO_CHEF_ENTREPOT:?Run infra/keycloak/init-env.sh}
@@ -183,6 +355,8 @@ services:
     networks: [data]
 
 volumes:
+  prometheus-data:
+  grafana-data:
   notification-data:
   billing-data:
   keycloak-data:

@@ -1,9 +1,11 @@
 package ma.upf.stockpro.billing;
 
 import jakarta.validation.Valid;
+import ma.upf.stockpro.billing.BillingService.Usage;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.YearMonth;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
@@ -22,7 +24,10 @@ public class BillingController {
                               @NotNull @DecimalMin("0.01") @Digits(integer=10, fraction=2) BigDecimal amount,
                               @NotBlank @Size(max=255) String actorSub) {}
     public record PaymentInput(@NotNull UUID eventId, @NotNull @DecimalMin("0.01") @Digits(integer=10, fraction=2) BigDecimal amount,
-                               @NotBlank @Size(max=120) String reference, @NotBlank @Size(max=255) String actorSub) {}
+                               @NotBlank @Size(max=120) String reference, @NotBlank @Size(max=255) String actorSub,
+                               @NotNull @Pattern(regexp="BANK_TRANSFER|DIRECT_DEBIT|SIMULATED_CARD") String method) {}
+    public record CreditInput(@NotNull UUID eventId, @NotNull @DecimalMin("0.01") @Digits(integer=10, fraction=2) BigDecimal amount,
+                              @NotBlank @Size(max=120) String reason, @NotBlank @Size(max=255) String actorSub) {}
     public record CustomsInput(@NotNull UUID id, @Positive long clientId, @NotBlank @Pattern(regexp="[0-9]{6,10}") String nomenclatureCode,
             @NotBlank @Pattern(regexp="[A-Za-z]{2}") String originCountry,
             @NotNull @DecimalMin("0.01") @Digits(integer=10, fraction=2) BigDecimal customsValueMad,
@@ -62,15 +67,27 @@ public class BillingController {
     @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     void active(@PathVariable long id, @RequestParam boolean active) { billing.setChargeActive(id, active); }
 
+    public record UsageBatch(@NotNull java.util.List<@NotNull @Valid Usage> usage) {}
+
     @PostMapping("/invoices/generate")
-    Generated generate(@RequestParam String period) {
-        try { YearMonth month = YearMonth.parse(period); return new Generated(billing.generateInvoices(month), month); }
+    Generated generate(@RequestParam String period, @Valid @RequestBody UsageBatch batch) {
+        try { YearMonth month = YearMonth.parse(period); return new Generated(billing.generateInvoices(month, batch.usage()), month); }
         catch (java.time.DateTimeException failure) { throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Use period YYYY-MM."); }
+    }
+
+    @PostMapping("/invoices/{id}/credit-notes")
+    BillingService.Invoice credit(@PathVariable UUID id, @Valid @RequestBody CreditInput input) {
+        return billing.issueCredit(id, input.eventId(), input.amount(), input.reason(), input.actorSub());
     }
 
     @PostMapping("/invoices/{id}/payments")
     BillingService.Invoice payment(@PathVariable UUID id, @Valid @RequestBody PaymentInput input) {
-        return billing.recordPayment(id, new BillingService.PaymentInput(input.eventId(), input.amount(), input.reference(), input.actorSub()));
+        return billing.recordPayment(id, new BillingService.PaymentInput(input.eventId(), input.amount(), input.reference(), input.actorSub(), input.method()));
+    }
+
+    @GetMapping("/customs-cases/{id}")
+    BillingService.CustomsCase customsCase(@PathVariable UUID id) {
+        return billing.findCustomsCase(id);
     }
 
     @GetMapping("/customs-cases")
@@ -83,6 +100,14 @@ public class BillingController {
     BillingService.CustomsCase openCustomsCase(@Valid @RequestBody CustomsInput input) {
         return billing.openCustomsCase(input.id(), input.clientId(), input.nomenclatureCode(), input.originCountry(),
                 input.customsValueMad(), input.actorSub());
+    }
+
+    public record Revenue(BigDecimal amount) {}
+
+    @GetMapping("/revenue")
+    Revenue revenue(@RequestParam(required=false) Long clientId,
+                    @RequestParam Instant start, @RequestParam Instant end) {
+        return new Revenue(billing.revenue(clientId, start, end));
     }
 
     @GetMapping("/status/{clientId}")

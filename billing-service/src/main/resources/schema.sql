@@ -66,3 +66,17 @@ CREATE TABLE IF NOT EXISTS customs_case (
 CREATE INDEX IF NOT EXISTS customs_case_client_time ON customs_case(client_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS customs_case_retry ON customs_case(updated_at) WHERE status='EN_ATTENTE_DOUANE';
 ALTER TABLE customs_case ADD COLUMN IF NOT EXISTS invoiced_invoice_id uuid REFERENCES invoice(id);
+
+ALTER TABLE invoice ADD COLUMN IF NOT EXISTS credited_amount numeric(12,2) NOT NULL DEFAULT 0
+    CHECK (credited_amount >= 0 AND credited_amount + paid_amount <= total_amount);
+ALTER TABLE payment ADD COLUMN IF NOT EXISTS method varchar(24) NOT NULL DEFAULT 'LEGACY'
+    CHECK (method IN ('LEGACY','BANK_TRANSFER','DIRECT_DEBIT','SIMULATED_CARD'));
+CREATE TABLE IF NOT EXISTS credit_note (
+    id uuid PRIMARY KEY,
+    invoice_id uuid NOT NULL REFERENCES invoice(id),
+    amount numeric(12,2) NOT NULL CHECK (amount > 0),
+    reason varchar(120) NOT NULL CHECK (length(trim(reason)) > 0),
+    recorded_by varchar(255) NOT NULL,
+    issued_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS credit_note_invoice ON credit_note(invoice_id, issued_at);

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, request, useQuery } from './api'
 import { Field, Modal, Pager, SaveForm, Status } from './Controls'
 
@@ -48,8 +48,16 @@ function History({ id }) {
     <Status query={query} />
     {query.data?.items.length === 0 && <p>No events recorded yet.</p>}
     {query.data?.items.map((event, index) => <div className="event" key={index}>
-      <strong>{event.kind} · {event.lot}</strong>
-      <span>{event.source || '—'} → {event.destination || '—'} · Qty {event.quantity ?? '—'}</span>
+      {event.warehouse ? <>
+        <strong className="text-slate-900">{event.kind === 'COUNT' ? 'Cycle count' : 'Anomaly'} · Warehouse #{event.warehouse}
+          {event.location && ' · Location #' + event.location}</strong>
+        <span className="text-sm text-slate-600">{event.kind === 'COUNT'
+          ? 'Expected ' + event.expected + ' · Counted ' + event.quantity + ' · Difference ' + (event.quantity - event.expected)
+          : event.type.replaceAll('_', ' ') + ' · ' + event.status.replaceAll('_', ' ')}</span>
+      </> : <>
+        <strong>{event.kind} · {event.lot}</strong>
+        <span>{event.source || '—'} → {event.destination || '—'} · Qty {event.quantity ?? '—'}</span>
+      </>}
       <small>{new Date(event.time).toLocaleString()}</small>
     </div>)}
     <Pager page={page} more={query.data?.more} change={setPage} />
@@ -76,12 +84,64 @@ function Documents({ item, editable }) {
   </>
 }
 
+function ArticleDrawer({ mode, item, editable, close, showDocuments }) {
+  const panel = useRef(null)
+  const [tab, setTab] = useState(mode)
+  const tabs = ['Summary', 'History', ...(showDocuments ? ['Documents'] : [])]
+  useEffect(() => {
+    const dialog = panel.current
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+
+  return <dialog ref={panel} aria-labelledby="article-title" onCancel={close}
+    onClick={event => { if (event.target === panel.current) close() }}
+    className="article-drawer bg-white shadow-xl">
+    <div className="flex h-full flex-col">
+    <div className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 px-6 py-5">
+      <h2 id="article-title" className="text-lg font-bold">Article details</h2>
+      <button type="button" aria-label="Close panel" onClick={close}
+        className="grid size-9 shrink-0 place-items-center rounded-lg border border-slate-200 hover:bg-slate-100">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 fill-none stroke-current stroke-2">
+          <path d="M6 6l12 12M18 6 6 18"/>
+        </svg>
+      </button>
+    </div>
+    <div className="flex shrink-0 gap-1 border-b border-slate-200 px-3 sm:px-6" role="group" aria-label="Article sections">
+      {tabs.map(name => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}
+        className="flex-1 rounded-t-lg border-b-3 border-transparent px-1 py-4 text-sm font-semibold text-slate-600 hover:bg-slate-50 focus-visible:outline-offset-[-4px] aria-pressed:border-orange-500 aria-pressed:bg-orange-50 aria-pressed:text-orange-900">
+        {name}
+      </button>)}
+    </div>
+    <div key={tab} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">
+      <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50 p-5 break-words">
+        <h3 className="text-lg font-bold">{item.reference}</h3>
+        <p className="text-sm text-slate-600">{item.designation} · {item.client}</p>
+        {tab === 'Summary' && <dl className="mt-5 space-y-3 text-sm">
+          {Object.entries({ Lot: item.lot, Location: item.location, 'On hand': item.quantity,
+            Reserved: item.reserved, Available: item.customsHold ? 0 : item.quantity - item.reserved, 'Reorder point': item.reorderPoint })
+            .map(([label, value]) => <div key={label}><dt>{label}</dt><dd className="font-semibold">{value ?? '—'}</dd></div>)}
+        </dl>}
+      </div>
+      {tab === 'History' && <History id={item.id} />}
+      {tab === 'Documents' && <Documents item={item} editable={editable} />}
+    </div>
+    </div>
+  </dialog>
+}
+
 export default function Articles({ role }) {
   const admin = role === 'ADMIN'
   const clients = useQuery(admin ? 'articles/clients' : null)
   const [filters, setFilters] = useState('')
   const [page, setPage] = useState(0)
   const [modal, setModal] = useState(null)
+  const [drawer, setDrawer] = useState(null)
+  const trigger = useRef(null)
+  const closeDrawer = useCallback(() => {
+    setDrawer(null)
+    trigger.current?.focus({ preventScroll: true })
+  }, [])
   const query = useQuery(`articles?page=${page}&${filters}`)
   function search(event) {
     event.preventDefault()
@@ -99,7 +159,9 @@ export default function Articles({ role }) {
     <div className="heading"><h1>Articles</h1>
       {admin && <button className="action" onClick={() => setModal({ mode: 'New article', item: {} })}>+ New article</button>}
     </div>
-    <section className="panel">
+      {drawer && <ArticleDrawer key={drawer.mode + drawer.item.id} {...drawer}
+        showDocuments={role !== 'CHEF_ENTREPOT'} editable={admin && !drawer.item.archived} close={closeDrawer} />}
+    <section className="panel min-w-0">
       {admin && <Status query={clients}/>}
       <form className="filters" onSubmit={search} onReset={() => { setPage(0); setFilters('') }}>
         <Field name="reference" label="Reference" optional />
@@ -119,18 +181,23 @@ export default function Articles({ role }) {
         <tbody>{query.data.items.map((row, index) => <tr key={index}>
           <td><strong>{row.reference}</strong><small>{row.designation}</small></td>
           <td>{row.client}</td><td>{row.lot || '—'}<small>{row.expiry}</small></td>
-          <td>{row.location || '—'}</td><td>{row.quantity}</td><td>{row.reserved}</td><td>{row.quantity - row.reserved}</td><td>{row.reorderPoint}</td>
+          <td>{row.location || '—'}</td><td>{row.quantity}</td><td>{row.reserved}</td><td>{row.customsHold ? '0 · Customs hold' : row.quantity - row.reserved}</td><td>{row.reorderPoint}</td>
           <td><div className="buttons">{['History', ...(role !== 'CHEF_ENTREPOT' ? ['Documents'] : []),
             ...(admin && !row.archived ? ['Edit', 'Add lot', 'Archive'] : [])].map(action =>
-            <button key={action} onClick={() => setModal({ mode: action, item: row })}>{action}</button>)}</div></td>
+            <button key={action} aria-pressed={['History', 'Documents'].includes(action)
+              ? drawer?.mode === action && drawer.item === row : undefined}
+              onClick={event => {
+                if (action === 'History' || action === 'Documents') {
+                  trigger.current = event.currentTarget
+                  setDrawer({ mode: action, item: row })
+                } else setModal({ mode: action, item: row })
+              }}>{action}</button>)}</div></td>
         </tr>)}</tbody>
       </table></div>}
       <Pager page={page} more={query.data?.more} change={setPage} />
     </section>
     {modal && <Modal title={mode + (item.reference ? ' · ' + item.reference : '')} close={() => setModal(null)}>
-      {mode === 'History' ? <History id={item.id} /> :
-        mode === 'Documents' ? <Documents item={item} editable={admin && !item.archived} /> :
-        mode === 'Archive' ? <SaveForm label="Archive article" submit={async () => {
+      {mode === 'Archive' ? <SaveForm label="Archive article" submit={async () => {
           await request(`articles/${item.id}/archive?version=${item.version}`, { method: 'POST', body: {} })
           done()
         }}><p>This removes the article from active searches and preserves its history.</p></SaveForm> :

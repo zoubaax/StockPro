@@ -43,7 +43,7 @@ public class NotificationApplication {
         return http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth.dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/notifications").hasAuthority("notifications.publish")
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/notifications").authenticated()
                         .requestMatchers(org.springframework.http.HttpMethod.PATCH, "/api/v1/notifications/*/read").authenticated()

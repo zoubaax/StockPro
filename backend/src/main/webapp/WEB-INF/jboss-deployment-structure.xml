@@ -1,0 +1,7 @@
+<jboss-deployment-structure>
+    <deployment>
+        <dependencies>
+            <module name="org.apache.activemq.artemis.client"/>
+        </dependencies>
+    </deployment>
+</jboss-deployment-structure>

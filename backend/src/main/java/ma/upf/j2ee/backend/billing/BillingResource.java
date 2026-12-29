@@ -43,6 +43,19 @@ import java.util.concurrent.TimeUnit;
 public class BillingResource {
     @EJB private AccessService access;
     @Inject private OidcConfig oidc;
+    @Inject private WarehouseUsage usage;
+    @Inject private CustomsStock customsStock;
+
+    @jakarta.ejb.Schedule(dayOfMonth="1", hour="0", minute="10", timezone="UTC", persistent=false)
+    public void generatePreviousMonth() {
+        var month = java.time.YearMonth.now(java.time.Clock.systemUTC()).minusMonths(1);
+        try (var response = generate(month.toString())) {
+            if (response.getStatus() != 200) throw unavailable();
+            var result = response.readEntity(String.class);
+            java.util.logging.Logger.getLogger(BillingResource.class.getName())
+                    .info("Scheduled billing for " + month + ": " + result);
+        }
+    }
     @PersistenceContext(unitName="stockpro") private EntityManager em;
     @Context private SecurityContext security;
     private Client client;
@@ -53,8 +66,10 @@ public class BillingResource {
     public record ChargeInput(@Positive long clientId, @NotBlank @Size(max=200) String description,
             @NotNull @DecimalMin("0.01") @Digits(integer=10,fraction=2) BigDecimal amount) {}
     public record PaymentInput(@NotNull UUID eventId, @NotNull @DecimalMin("0.01") @Digits(integer=10,fraction=2) BigDecimal amount,
-            @NotBlank @Size(max=120) String reference) {}
-    public record CustomsInput(@NotNull UUID id, @Positive long clientId, @NotBlank @Pattern(regexp="[0-9]{6,10}") String nomenclatureCode,
+            @NotBlank @Size(max=120) String reference, @NotNull @Pattern(regexp="BANK_TRANSFER|DIRECT_DEBIT|SIMULATED_CARD") String method) {}
+    public record CreditInput(@NotNull UUID eventId, @NotNull @DecimalMin("0.01") @Digits(integer=10,fraction=2) BigDecimal amount,
+            @NotBlank @Size(max=120) String reason) {}
+    public record CustomsInput(@Positive long stockId, @NotNull UUID id, @Positive long clientId, @NotBlank @Pattern(regexp="[0-9]{6,10}") String nomenclatureCode,
             @NotBlank @Pattern(regexp="[A-Za-z]{2}") String originCountry,
             @NotNull @DecimalMin("0.01") @Digits(integer=10,fraction=2) BigDecimal customsValueMad) {}
     public record ClientOption(long id, String code, String name) {}
@@ -64,6 +79,19 @@ public class BillingResource {
         client = ClientBuilder.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build();
     }
     @PreDestroy void stop() { if (client != null) client.close(); }
+
+    @RolesAllowed("ADMIN")
+    @jakarta.ejb.TransactionAttribute(jakarta.ejb.TransactionAttributeType.NOT_SUPPORTED)
+    public BigDecimal reportRevenue(Long clientId, Instant start, Instant end) {
+        String search = "?start=" + encode(start.toString()) + "&end=" + encode(end.toString());
+        if (clientId != null) search += "&clientId=" + clientId;
+        try (var response = forward("revenue" + search, "GET", null)) {
+            if (response.getStatus() != 200) throw unavailable();
+            try (var reader = Json.createReader(new StringReader(response.readEntity(String.class)))) {
+                return reader.readObject().getJsonNumber("amount").bigDecimalValue();
+            }
+        }
+    }
 
     @GET @Path("invoices")
     @RolesAllowed({"ADMIN", "CLIENT", "COMPTABLE"})
@@ -132,7 +160,20 @@ public class BillingResource {
     @POST @Path("invoices/generate")
     @RolesAllowed({"ADMIN", "COMPTABLE"})
     public Response generate(@QueryParam("period") @NotBlank @Pattern(regexp="[0-9]{4}-[0-9]{2}") String period) {
-        return forward("invoices/generate?period=" + encode(period), "POST", Json.createObjectBuilder().build());
+        try {
+            return forward("invoices/generate?period=" + encode(period), "POST",
+                    usage.snapshot(java.time.YearMonth.parse(period)));
+        } catch (java.time.DateTimeException invalid) {
+            throw new CatalogException(400, "Invalid billing month.");
+        }
+    }
+
+    @POST @Path("invoices/{id}/credit-notes")
+    @RolesAllowed({"ADMIN", "COMPTABLE"})
+    public Response credit(@PathParam("id") UUID id, @Valid CreditInput input) {
+        return forward("invoices/" + id + "/credit-notes", "POST", Json.createObjectBuilder()
+                .add("eventId", input.eventId().toString()).add("amount", input.amount())
+                .add("reason", input.reason().strip()).add("actorSub", security.getUserPrincipal().getName()).build());
     }
 
     @POST @Path("invoices/{id}/payments")
@@ -141,7 +182,7 @@ public class BillingResource {
         ensureInvoiceScope(id);
         return forward("invoices/" + id + "/payments", "POST", Json.createObjectBuilder()
                 .add("eventId", input.eventId().toString()).add("amount", input.amount())
-                .add("reference", input.reference().strip()).add("actorSub", security.getUserPrincipal().getName()).build());
+                .add("method", input.method()).add("reference", input.reference().strip()).add("actorSub", security.getUserPrincipal().getName()).build());
     }
 
     @GET @Path("customs-cases")
@@ -156,14 +197,49 @@ public class BillingResource {
         return forward("customs-cases" + query, "GET", null);
     }
 
+    @GET @Path("customs-stock")
+    @RolesAllowed({"ADMIN", "COMPTABLE", "TRANSITAIRE"})
+    public java.util.List<CustomsStock.Option> stock(@QueryParam("clientId") @Positive long client) {
+        return customsStock.options(client);
+    }
+
+    @GET @Path("customs-links")
+    @RolesAllowed({"ADMIN", "COMPTABLE", "TRANSITAIRE"})
+    public java.util.List<CustomsStock.Link> links() { return customsStock.links(); }
+
+    @GET @Path("customs-cases/{id}/destinations")
+    @RolesAllowed({"ADMIN", "TRANSITAIRE"})
+    public java.util.List<CustomsStock.Destination> destinations(@PathParam("id") UUID id) {
+        return customsStock.destinations(id);
+    }
+
+    @POST @Path("customs-cases/{id}/release")
+    @RolesAllowed({"ADMIN", "TRANSITAIRE"})
+    public Response release(@PathParam("id") UUID id, @QueryParam("destination") @Positive long destination) {
+        try (var response = forward("customs-cases/" + id, "GET", null)) {
+            if (response.getStatus() != 200) throw new CatalogException(404, "Customs case not found.");
+            try (var reader = Json.createReader(new StringReader(response.readEntity(String.class)))) {
+                var item = reader.readObject();
+                if (!java.util.Set.of("CALCULEE", "FACTUREE").contains(item.getString("status")))
+                    throw new CatalogException(409, "Wait for customs clearance before releasing stock.");
+                customsStock.release(id, item.getJsonNumber("clientId").longValue(), destination,
+                        security.getUserPrincipal().getName());
+            }
+        }
+        return Response.noContent().build();
+    }
+
     @POST @Path("customs-cases")
     @RolesAllowed({"ADMIN", "COMPTABLE", "TRANSITAIRE"})
     public Response openCustomsCase(@Valid CustomsInput input) {
         validateClient(input.clientId());
-        return forward("customs-cases", "POST", Json.createObjectBuilder().add("id", input.id().toString())
+        customsStock.link(input.id(), input.clientId(), input.stockId());
+        var result = forward("customs-cases", "POST", Json.createObjectBuilder().add("id", input.id().toString())
                 .add("clientId", input.clientId()).add("nomenclatureCode", input.nomenclatureCode())
                 .add("originCountry", input.originCountry().toUpperCase()).add("customsValueMad", input.customsValueMad())
                 .add("actorSub", security.getUserPrincipal().getName()).build());
+        if (result.getStatus() != 200) throw new CatalogException(409, "Customs case could not be linked.");
+        return result;
     }
 
     private long requiredClient(AccessService.Identity caller) {

@@ -24,9 +24,28 @@ import static org.springframework.http.HttpStatus.*;
 public class BillingService {
     private final JdbcClient db;
     private final String customsUrl;
+    @Value("${stockpro.customs.monthly-limit}") private BigDecimal monthlyLimit;
     private final CircuitBreaker customsCircuit = CircuitBreaker.of("douane", CircuitBreakerConfig.custom()
             .failureRateThreshold(50).slidingWindowSize(10).minimumNumberOfCalls(3)
             .waitDurationInOpenState(Duration.ofSeconds(30)).build());
+
+    BigDecimal revenue(Long clientId, Instant start, Instant end) {
+        return db.sql("""
+                select coalesce(sum(net),0) from (
+                    select total_amount as net from invoice
+                    where issued_at>=:start and issued_at<:end
+                      and (cast(:client as bigint) is null or client_id=:client)
+                    union all
+                    select -c.amount from credit_note c join invoice i on i.id=c.invoice_id
+                    where c.issued_at>=:start and c.issued_at<:end
+                      and (cast(:client as bigint) is null or i.client_id=:client)
+                ) ledger
+                """)
+                .param("client", clientId, java.sql.Types.BIGINT)
+                .param("start", java.time.OffsetDateTime.ofInstant(start, java.time.ZoneOffset.UTC))
+                .param("end", java.time.OffsetDateTime.ofInstant(end, java.time.ZoneOffset.UTC))
+                .query(BigDecimal.class).single();
+    }
 
     public BillingService(JdbcClient db, @Value("${stockpro.customs-url:http://127.0.0.1:8085/services/customs}") String customsUrl) {
         this.db = db; this.customsUrl = customsUrl;
@@ -35,11 +54,12 @@ public class BillingService {
     public record Charge(long id, long clientId, String description, BigDecimal amount, String currency,
                          boolean active, String createdBy, Instant createdAt) {}
     public record Invoice(UUID id, long clientId, LocalDate periodStart, LocalDate periodEnd, Instant issuedAt,
-                          LocalDate dueAt, String currency, BigDecimal totalAmount, BigDecimal paidAmount, String status) {}
+                          LocalDate dueAt, String currency, BigDecimal totalAmount, BigDecimal paidAmount, BigDecimal creditedAmount, String status) {}
     public record Line(long id, String description, BigDecimal amount, String currency) {}
-    public record Payment(UUID id, UUID invoiceId, BigDecimal amount, String reference, String recordedBy, Instant paidAt) {}
-    public record InvoiceDetail(Invoice invoice, List<Line> lines, List<Payment> payments) {}
-    public record PaymentInput(UUID eventId, BigDecimal amount, String reference, String actorSub) {}
+    public record Payment(UUID id, UUID invoiceId, BigDecimal amount, String reference, String recordedBy, Instant paidAt, String method) {}
+    public record CreditNote(UUID id, UUID invoiceId, BigDecimal amount, String reason, String recordedBy, Instant issuedAt) {}
+    public record InvoiceDetail(Invoice invoice, List<Line> lines, List<Payment> payments, List<CreditNote> creditNotes) {}
+    public record PaymentInput(UUID eventId, BigDecimal amount, String reference, String actorSub, String method) {}
     public record CustomsCase(UUID id, long clientId, String nomenclatureCode, String originCountry,
             BigDecimal customsValueMad, BigDecimal dutyMad, BigDecimal vatMad, BigDecimal serviceFeeMad,
             BigDecimal totalTaxesMad, String status, int attempts, String lastError, String createdBy,
@@ -79,34 +99,54 @@ public class BillingService {
         Invoice invoice = findInvoice(id);
         List<Line> lines = db.sql("select id,description,amount,currency from invoice_line where invoice_id=:id order by id")
                 .param("id", id).query(Line.class).list();
-        List<Payment> payments = db.sql("select id,invoice_id as invoiceId,amount,reference,recorded_by as recordedBy,paid_at as paidAt from payment where invoice_id=:id order by paid_at,id")
+        List<Payment> payments = db.sql("select id,invoice_id as invoiceId,amount,reference,recorded_by as recordedBy,paid_at as paidAt,method from payment where invoice_id=:id order by paid_at,id")
                 .param("id", id).query(Payment.class).list();
-        return new InvoiceDetail(invoice, lines, payments);
+        var credits = db.sql("""
+                select id,invoice_id as invoiceId,amount,reason,recorded_by as recordedBy,issued_at as issuedAt
+                from credit_note where invoice_id=:id order by issued_at,id
+                """).param("id", id).query(CreditNote.class).list();
+        return new InvoiceDetail(invoice, lines, payments, credits);
     }
 
     @Transactional
     public Invoice recordPayment(UUID invoiceId, PaymentInput input) {
-        if (input.eventId() == null || input.amount() == null || input.amount().signum() <= 0 || input.amount().scale() > 2
-                || input.reference() == null || input.reference().isBlank() || input.reference().length() > 120
-                || input.actorSub() == null || input.actorSub().isBlank())
-            throw new ResponseStatusException(BAD_REQUEST, "Invalid payment details.");
-        Payment existing = db.sql("select id,invoice_id as invoiceId,amount,reference,recorded_by as recordedBy,paid_at as paidAt from payment where id=:id")
-                .param("id", input.eventId()).query(Payment.class).optional().orElse(null);
-        if (existing != null) {
-            if (!existing.invoiceId().equals(invoiceId)) throw new ResponseStatusException(CONFLICT, "Payment event ID is already used.");
-            return findInvoice(invoiceId);
-        }
+        return settle(invoiceId, input.eventId(), input.amount(), input.reference(), input.actorSub(), input.method());
+    }
+
+    @Transactional
+    public Invoice issueCredit(UUID invoiceId, UUID eventId, BigDecimal amount, String reason, String actor) {
+        return settle(invoiceId, eventId, amount, reason, actor, null);
+    }
+
+    private Invoice settle(UUID invoiceId, UUID eventId, BigDecimal amount, String reference, String actor, String method) {
         Invoice invoice = db.sql(invoiceSelect() + " where id=:id for update").param("id", invoiceId)
                 .query(Invoice.class).optional().orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Invoice not found."));
-        BigDecimal remaining = invoice.totalAmount().subtract(invoice.paidAmount());
-        if (input.amount().compareTo(remaining) > 0) throw new ResponseStatusException(CONFLICT, "Payment exceeds the remaining balance.");
-        db.sql("insert into payment(id,invoice_id,amount,reference,recorded_by) values(:id,:invoice,:amount,:reference,:actor)")
-                .param("id", input.eventId()).param("invoice", invoiceId).param("amount", input.amount())
-                .param("reference", input.reference().strip()).param("actor", input.actorSub()).update();
-        BigDecimal paid = invoice.paidAmount().add(input.amount());
-        String status = paid.compareTo(invoice.totalAmount()) == 0 ? "PAID" : "PARTIALLY_PAID";
-        return db.sql("update invoice set paid_amount=:paid,status=:status where id=:id returning " + invoiceColumns())
-                .param("paid", paid).param("status", status).param("id", invoiceId).query(Invoice.class).single();
+        boolean credit = method == null;
+        String insert = credit
+                ? "insert into credit_note(id,invoice_id,amount,reason,recorded_by) values(:id,:invoice,:amount,:text,:actor)"
+                : "insert into payment(id,invoice_id,amount,reference,recorded_by,method) values(:id,:invoice,:amount,:text,:actor,:method)";
+        var query = db.sql(insert + " on conflict(id) do nothing").param("id", eventId)
+                .param("invoice", invoiceId).param("amount", amount).param("text", reference.strip()).param("actor", actor);
+        if (!credit) query.param("method", method);
+        if (query.update() == 0) {
+            String match = credit
+                    ? "select count(*) from credit_note where id=:id and invoice_id=:invoice and amount=:amount and reason=:text"
+                    : "select count(*) from payment where id=:id and invoice_id=:invoice and amount=:amount and reference=:text and method=:method";
+            var retry = db.sql(match).param("id", eventId).param("invoice", invoiceId)
+                    .param("amount", amount).param("text", reference.strip());
+            if (!credit) retry.param("method", method);
+            if (retry.query(Integer.class).single() != 1)
+                throw new ResponseStatusException(CONFLICT, "Event ID already used.");
+            return invoice;
+        }
+        BigDecimal paid = credit ? invoice.paidAmount() : invoice.paidAmount().add(amount);
+        BigDecimal credited = credit ? invoice.creditedAmount().add(amount) : invoice.creditedAmount();
+        int comparison = paid.add(credited).compareTo(invoice.totalAmount());
+        if (comparison > 0) throw new ResponseStatusException(CONFLICT, "Amount exceeds the remaining balance.");
+        String status = comparison == 0 ? "PAID" : "OVERDUE".equals(invoice.status()) ? "OVERDUE" : "PARTIALLY_PAID";
+        return db.sql("update invoice set paid_amount=:paid,credited_amount=:credited,status=:status where id=:id returning " + invoiceColumns())
+                .param("paid", paid).param("credited", credited).param("status", status).param("id", invoiceId)
+                .query(Invoice.class).single();
     }
 
     @Transactional
@@ -135,12 +175,36 @@ public class BillingService {
                 .param("client", clientId).query(Integer.class).single();
     }
 
-    @Scheduled(cron="${stockpro.billing.invoice-cron}", zone="UTC")
-    @Transactional
-    public void generatePreviousMonthInvoices() { generateInvoices(YearMonth.now(java.time.Clock.systemUTC()).minusMonths(1)); }
+    public record Usage(@jakarta.validation.constraints.Positive long clientId,
+            @jakarta.validation.constraints.PositiveOrZero long storageDays,
+            @jakarta.validation.constraints.PositiveOrZero long pickedLines,
+            @jakarta.validation.constraints.PositiveOrZero long shipments) {}
+
+    @Value("${stockpro.rates.storage}") private BigDecimal storageRate;
+    @Value("${stockpro.rates.picking}") private BigDecimal pickingRate;
+    @Value("${stockpro.rates.shipping}") private BigDecimal shippingRate;
+
+    private record Fee(String description, BigDecimal amount) {}
+
+    private void addFee(List<Fee> fees, String label, long units, BigDecimal rate) {
+        if (units == 0) return;
+        if (rate.signum() <= 0 || rate.stripTrailingZeros().scale() > 2)
+            throw new IllegalStateException("Invalid billing rate.");
+        fees.add(new Fee(label + " | " + units + " x " + rate.toPlainString() + " MAD",
+                rate.multiply(BigDecimal.valueOf(units))));
+    }
 
     @Transactional
-    public int generateInvoices(YearMonth month) {
+    public int generateInvoices(YearMonth month, List<Usage> usage) {
+        var fees = new java.util.HashMap<Long, List<Fee>>();
+        for (Usage item : usage) {
+            var charges = new java.util.ArrayList<Fee>();
+            addFee(charges, "Storage (location-days)", item.storageDays(), storageRate);
+            addFee(charges, "Picking (lines)", item.pickedLines(), pickingRate);
+            addFee(charges, "Shipping (shipments)", item.shipments(), shippingRate);
+            if (fees.putIfAbsent(item.clientId(), charges) != null)
+                throw new ResponseStatusException(BAD_REQUEST, "Duplicate client usage.");
+        }
         LocalDate start = month.atDay(1), end = month.atEndOfMonth();
         List<Charge> active = db.sql("select id,client_id as clientId,description,amount,currency,active,created_by as createdBy,created_at as createdAt from recurring_charge where active and created_at < :next order by client_id,id")
                 .param("next", java.sql.Timestamp.from(month.plusMonths(1).atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant()))
@@ -152,12 +216,15 @@ public class BillingService {
                 .query(CustomsCase.class).list();
         var customsByClient = customs.stream().collect(java.util.stream.Collectors.groupingBy(CustomsCase::clientId));
         var clients = new java.util.HashSet<Long>(); clients.addAll(grouped.keySet()); clients.addAll(customsByClient.keySet());
+        fees.forEach((client, charges) -> { if (!charges.isEmpty()) clients.add(client); });
         int generated = 0;
         for (Long clientId : clients) {
             List<Charge> lines = grouped.getOrDefault(clientId, List.of());
             List<CustomsCase> customsLines = customsByClient.getOrDefault(clientId, List.of());
             BigDecimal total = lines.stream().map(Charge::amount).reduce(BigDecimal.ZERO, BigDecimal::add)
                     .add(customsLines.stream().map(CustomsCase::totalTaxesMad).reduce(BigDecimal.ZERO, BigDecimal::add));
+            var serviceFees = fees.getOrDefault(clientId, List.of());
+            total = total.add(serviceFees.stream().map(Fee::amount).reduce(BigDecimal.ZERO, BigDecimal::add));
             UUID id = UUID.randomUUID();
             int inserted = db.sql("""
                     insert into invoice(id,client_id,period_start,period_end,issued_at,due_at,currency,total_amount,status)
@@ -167,6 +234,9 @@ public class BillingService {
             if (inserted == 0) continue;
             for (Charge line : lines) db.sql("insert into invoice_line(invoice_id,description,amount) values(:invoice,:description,:amount)")
                     .param("invoice", id).param("description", line.description()).param("amount", line.amount()).update();
+            for (Fee fee : serviceFees)
+                db.sql("insert into invoice_line(invoice_id,description,amount) values(:invoice,:description,:amount)")
+                    .param("invoice", id).param("description", fee.description()).param("amount", fee.amount()).update();
             for (CustomsCase item : customsLines) {
                 db.sql("insert into invoice_line(invoice_id,description,amount) values(:invoice,:description,:amount)")
                         .param("invoice", id).param("description", "Customs duties case " + item.id())
@@ -182,7 +252,7 @@ public class BillingService {
     @Scheduled(fixedDelay=60000, initialDelay=15000)
     @Transactional
     public void retryPendingCustomsCases() {
-        List<CustomsCase> pending = db.sql(customsSelect() + " where status='EN_ATTENTE_DOUANE' and attempts < 20 order by updated_at limit 20")
+        List<CustomsCase> pending = db.sql(customsSelect() + " where status='EN_ATTENTE_DOUANE' order by updated_at limit 20")
                 .query(CustomsCase.class).list();
         for (CustomsCase item : pending) quote(item.id(), item.clientId(), item.nomenclatureCode(), item.originCountry(), item.customsValueMad());
     }
@@ -196,6 +266,13 @@ public class BillingService {
         try {
             var factory = new JaxWsProxyFactoryBean(); factory.setServiceClass(CustomsDutyPort.class); factory.setAddress(customsUrl);
             CustomsDutyResult result = customsCircuit.executeSupplier(() -> ((CustomsDutyPort) factory.create()).calculateDuties(code, origin, value));
+            if (!withinLimit(id, client, result.getTotalTaxesMad())) {
+                db.sql("""
+                    update customs_case set last_error='Monthly customs credit limit exceeded',
+                        updated_at=clock_timestamp() where id=:id and status='EN_ATTENTE_DOUANE'
+                    """).param("id", id).update();
+                return;
+            }
             int updated = db.sql("""
                     update customs_case set duty_mad=:duty,vat_mad=:vat,service_fee_mad=:fee,total_taxes_mad=:total,
                         status='CALCULEE',attempts=attempts+1,last_error=null,updated_at=clock_timestamp() where id=:id and status='EN_ATTENTE_DOUANE'
@@ -208,6 +285,21 @@ public class BillingService {
             db.sql("update customs_case set attempts=attempts+1,last_error=:error,updated_at=clock_timestamp() where id=:id and status='EN_ATTENTE_DOUANE'")
                     .param("error", message).param("id", id).update();
         }
+    }
+
+    private boolean withinLimit(UUID id, long client, BigDecimal amount) {
+        // Serialize quotes for the same client before checking the monthly total.
+        db.sql("select pg_advisory_xact_lock(:client)").param("client", client).query((rs, row) -> true).single();
+        var month = YearMonth.from(findCustomsCase(id).createdAt().atZone(java.time.ZoneOffset.UTC));
+        var used = db.sql("""
+                select coalesce(sum(total_taxes_mad),0) from customs_case
+                where client_id=:client and status in ('CALCULEE','FACTUREE')
+                  and created_at >= :start and created_at < :endTime
+                """).param("client", client)
+                .param("start", java.sql.Timestamp.from(month.atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant()))
+                .param("endTime", java.sql.Timestamp.from(month.plusMonths(1).atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant()))
+                .query(BigDecimal.class).single();
+        return used.add(amount).compareTo(monthlyLimit) <= 0;
     }
 
     private void attachToExistingInvoice(UUID caseId) {
@@ -230,11 +322,11 @@ public class BillingService {
         return db.sql(invoiceSelect() + " where id=:id").param("id", id).query(Invoice.class).optional()
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Invoice not found."));
     }
-    private CustomsCase findCustomsCase(UUID id) {
+    public CustomsCase findCustomsCase(UUID id) {
         return db.sql(customsSelect() + " where id=:id").param("id", id).query(CustomsCase.class).optional()
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Customs case not found."));
     }
     private String invoiceSelect() { return "select " + invoiceColumns() + " from invoice"; }
-    private String invoiceColumns() { return "id,client_id as clientId,period_start as periodStart,period_end as periodEnd,issued_at as issuedAt,due_at as dueAt,currency,total_amount as totalAmount,paid_amount as paidAmount,status"; }
+    private String invoiceColumns() { return "id,client_id as clientId,period_start as periodStart,period_end as periodEnd,issued_at as issuedAt,due_at as dueAt,currency,total_amount as totalAmount,paid_amount as paidAmount,credited_amount as creditedAmount,status"; }
     private String customsSelect() { return "select id,client_id as clientId,nomenclature_code as nomenclatureCode,origin_country as originCountry,customs_value_mad as customsValueMad,duty_mad as dutyMad,vat_mad as vatMad,service_fee_mad as serviceFeeMad,total_taxes_mad as totalTaxesMad,status,attempts,last_error as lastError,created_by as createdBy,created_at as createdAt,updated_at as updatedAt from customs_case"; }
 }

@@ -23,7 +23,7 @@ public final class Catalog {
     public record Row(long id, long clientId, String client, String reference, String designation,
             int lengthMm, int widthMm, int heightMm, long weightG, String hazard, long version,
             Long lotId, String lot, LocalDate expiry, String origin, Long lotVersion, String location,
-            int quantity, int reserved, boolean archived, int reorderPoint) {}
+            int quantity, int reserved, boolean archived, int reorderPoint, boolean customsHold) {}
 
     public record Filter(String reference, Long client, String lot, String location, LocalDate expiry,
                          Integer quantity, boolean archived, int page, int size) {}
@@ -38,6 +38,7 @@ public final class Catalog {
     public record Location(long id, String zone, String aisle, String code, TypeEmplacement type,
                            long volumeMm3, long weightG, boolean blocked, long version) {}
 
-    public record Event(String kind, Instant time, String lot, Integer quantity, String source, String destination) {}
+    public record Event(String kind, Instant time, String lot, Integer quantity, String source, String destination,
+                        Long warehouse, Long location, Integer expected, String type, String status) {}
     public record Document(long id, String name, String mime, int size) {}
 }

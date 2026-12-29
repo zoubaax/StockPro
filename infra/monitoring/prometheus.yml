@@ -1,0 +1,37 @@
+global:
+  scrape_interval: 10s
+  scrape_timeout: 7s
+
+scrape_configs:
+  - job_name: spring
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['api-gateway:8090']
+        labels: {service: api-gateway}
+      - targets: ['discovery-server:8761']
+        labels: {service: discovery-server}
+      - targets: ['procurement-svc:8092']
+        labels: {service: procurement-svc}
+      - targets: ['inventory-svc:8093']
+        labels: {service: inventory-svc}
+      - targets: ['billing-service:8094']
+        labels: {service: billing-service}
+      - targets: ['notification-svc:8095']
+        labels: {service: notification-svc}
+
+  - job_name: wildfly
+    fallback_scrape_protocol: PrometheusText0.0.4
+    static_configs:
+      - targets: ['host.docker.internal:9990']
+        labels: {service: wildfly}
+
+  - job_name: keycloak
+    static_configs:
+      - targets: ['keycloak:9000']
+        labels: {service: keycloak}
+
+  - job_name: dependencies
+    honor_labels: true
+    static_configs:
+      - targets: ['stockpro-metrics:9109']
+        labels: {service: stockpro-metrics}

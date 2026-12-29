@@ -136,7 +136,7 @@ public class InventoryResource {
     public Response anomaly(@Valid AnomalyInput input) {
         var caller = access.current();
         authorizeWarehouse(caller, input.warehouseId());
-        if (input.locationId() != null && !em.createQuery("select e.id from Emplacement e where e.id=:location and e.allee.zone.entrepot.id=:warehouse", Long.class)
+        if (input.locationId() != null && em.createQuery("select e.id from Emplacement e where e.id=:location and e.allee.zone.entrepot.id=:warehouse", Long.class)
                 .setParameter("location", input.locationId()).setParameter("warehouse", input.warehouseId())
                 .setMaxResults(1).getResultList().isEmpty())
             throw new CatalogException(400, "Location does not belong to the selected warehouse.");

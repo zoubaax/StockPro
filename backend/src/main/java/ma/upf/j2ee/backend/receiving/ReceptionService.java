@@ -120,6 +120,11 @@ public class ReceptionService {
     }
 
     @RolesAllowed({"CHEF_ENTREPOT", "PREPARATEUR"})
+    public Receipt inspection(long id) {
+        return view(pending(id, LockModeType.NONE), context.isCallerInRole("CHEF_ENTREPOT"));
+    }
+
+    @RolesAllowed({"CHEF_ENTREPOT", "PREPARATEUR"})
     public List<Placement> suggest(long id, @NotNull @Valid Inspection input) {
         var receipt = pending(id, LockModeType.NONE);
         return stock.propose(receipt, demands(receipt, input));
