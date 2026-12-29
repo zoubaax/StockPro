@@ -1,3 +1,4 @@
+import Notifications from './notifications/Notifications'
 import { useState } from 'react'
 import { useSession } from './useSession'
 import { routes, signOut } from './session'
@@ -163,6 +164,7 @@ function Overview({ session, refresh, access, pages, navigate }) {
 }
 
 const icons = {
+  Notifications: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M9 21h6',
   Overview: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   Articles: 'M12 2 2 7v10l10 5 10-5V7L12 2Zm0 20V12L2 7m10 5 10-5M7 4.5l10 5',
   Receptions: 'M3 4h18v16H3z M12 4v10m-4-4 4 4 4-4M7 17h10',
@@ -202,7 +204,7 @@ function Dashboard({ session, refresh }) {
   if (['CHEF_ENTREPOT', 'CLIENT'].includes(role)) pages.push('Shipments')
   if (role === 'ACHETEUR') pages.push('Suppliers', 'Purchase orders', 'Replenishment')
   if (role === 'ADMIN') pages.push('Administration', 'Audit log')
-  pages.push('My access')
+  pages.push('Notifications', 'My access')
 
   function navigate(next) {
     setOpen(false)
@@ -231,7 +233,7 @@ function Dashboard({ session, refresh }) {
         <div className="topbar-account"><span className="session-indicator" />Signed in <span className="topbar-divider" />
           <strong>#{session.identity.id}</strong></div>
       </div>
-      {page === 'Articles' ? <Articles role={role} /> :
+      {page === 'Notifications' ? <Notifications /> : page === 'Articles' ? <Articles role={role} /> :
         page === 'Receptions' ? <Receptions role={role} /> :
         page === 'Shipments' ? <Shipments role={role} /> :
         page === 'Packing' ? <Packing role={role} /> :

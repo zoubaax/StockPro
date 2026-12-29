@@ -21,6 +21,7 @@ import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.web.SecurityFilterChain;
 
 @SpringBootApplication
+@org.springframework.scheduling.annotation.EnableScheduling
 
 public class NotificationApplication {
     public static void main(String[] args) { SpringApplication.run(NotificationApplication.class, args); }

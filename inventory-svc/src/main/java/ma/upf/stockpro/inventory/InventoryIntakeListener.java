@@ -36,7 +36,7 @@ public class InventoryIntakeListener {
                 .param("warehouse", event.path("warehouseId").asLong()).param("location", event.path("locationId").asLong())
                 .param("article", event.path("articleId").asLong()).param("expected", event.path("expectedQuantity").asInt())
                 .param("counted", event.path("countedQuantity").asInt()).param("actor", event.path("actorSub").asText())
-                .param("observed", Instant.parse(event.path("observedAt").asText())).update();
+                .param("observed", java.sql.Timestamp.from(Instant.parse(event.path("observedAt").asText()))).update();
         int expected = event.path("expectedQuantity").asInt();
         int counted = event.path("countedQuantity").asInt();
         long difference = Math.abs((long) counted - expected);
@@ -50,7 +50,7 @@ public class InventoryIntakeListener {
                     values('CRITICAL_VARIANCE',:event,:warehouse,:summary,:observed) on conflict do nothing
                     """).param("event", UUID.fromString(event.path("eventId").asText()))
                     .param("warehouse", event.path("warehouseId").asLong()).param("summary", summary)
-                    .param("observed", Instant.parse(event.path("observedAt").asText())).update();
+                    .param("observed", java.sql.Timestamp.from(Instant.parse(event.path("observedAt").asText()))).update();
         }
     }
 
@@ -66,6 +66,6 @@ public class InventoryIntakeListener {
                 .param("article", event.path("articleId").isNull() ? null : event.path("articleId").asLong())
                 .param("type", event.path("type").asText()).param("description", event.path("description").asText())
                 .param("actor", event.path("actorSub").asText())
-                .param("observed", Instant.parse(event.path("observedAt").asText())).update();
+                .param("observed", java.sql.Timestamp.from(Instant.parse(event.path("observedAt").asText()))).update();
     }
 }

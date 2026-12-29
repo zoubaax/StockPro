@@ -76,7 +76,7 @@ public class InventoryAlertController {
                 values(:event,:zone,:warehouse,:temperature,:actor,:observed) on conflict(event_id) do nothing
                 """).param("event", input.eventId()).param("zone", input.zoneId()).param("warehouse", input.warehouseId())
                 .param("temperature", input.temperatureCelsius()).param("actor", input.actorSub())
-                .param("observed", input.observedAt()).update();
+                .param("observed", java.sql.Timestamp.from(input.observedAt())).update();
         if (inserted == 1 && (input.temperatureCelsius().compareTo(threshold.minimumCelsius()) < 0
                 || input.temperatureCelsius().compareTo(threshold.maximumCelsius()) > 0)) {
             String summary = "Cold zone " + input.zoneId() + " temperature " + input.temperatureCelsius()
@@ -86,7 +86,7 @@ public class InventoryAlertController {
                     insert into inventory_alert(alert_type,source_event_id,warehouse_id,zone_id,summary,observed_at)
                     values('COLD_ZONE_TEMPERATURE',:event,:warehouse,:zone,:summary,:observed) on conflict do nothing
                     """).param("event", input.eventId()).param("warehouse", input.warehouseId()).param("zone", input.zoneId())
-                    .param("summary", summary).param("observed", input.observedAt()).update();
+                    .param("summary", summary).param("observed", java.sql.Timestamp.from(input.observedAt())).update();
         }
         return new Accepted(input.eventId(), Instant.now());
     }

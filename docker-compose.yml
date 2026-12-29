@@ -13,6 +13,10 @@ services:
   notification-svc:
     build: ./notification-svc
     environment:
+      SPRING_MAIL_HOST: mailhog
+      STOCKPRO_OIDC_SECRET: ${STOCKPRO_OIDC_SECRET:?Run infra/keycloak/init-env.sh}
+      STOCKPRO_ADMIN_URL: http://keycloak:8080/admin/realms/stockpro
+      STOCKPRO_TOKEN_URL: http://keycloak:8080/realms/stockpro/protocol/openid-connect/token
       STOCKPRO_NOTIFICATION_MONGO_URI: mongodb://notification-db:27017/stockpro_notifications
       STOCKPRO_OIDC_ISSUER: ${STOCKPRO_OIDC_ISSUER}
       STOCKPRO_OIDC_CLIENT_ID: ${STOCKPRO_OIDC_CLIENT_ID}
@@ -78,6 +82,7 @@ services:
     networks: [data]
 
   mailhog:
+    networks: [data]
     image: mailhog/mailhog:v1.0.1
     ports:
       - "127.0.0.1:1025:1025"
