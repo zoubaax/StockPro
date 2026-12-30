@@ -20,6 +20,7 @@ import InventoryIntake from './inventory/InventoryIntake'
 import AnomalyReview from './inventory/AnomalyReview'
 import InventoryAlerts from './inventory/InventoryAlerts'
 import Billing from './billing/Billing'
+import WarehouseReports from './reports/WarehouseReports'
 import DashboardChart from './DashboardChart'
 import Locations from './catalog/Locations'
 import './App.css'
@@ -84,6 +85,7 @@ const pageNotes = {
   'Outbound orders': 'Manage reservations and orders', Suppliers: 'Manage supplier catalogues', 'Purchase orders': 'Place orders and track deliveries',
   Replenishment: 'Review low stock and supplier proposals',
   'Audit log': 'Search and export administrative activity',
+  'Warehouse reports': 'Review warehouse performance and export reports',
   Administration: 'Manage users, roles, clients and warehouses',
   Delegations: 'Grant temporary warehouse access',
   Inventory: 'Queue cycle counts and stock anomalies',
@@ -176,6 +178,7 @@ const icons = {
   'Purchase orders': 'M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h5',
   Replenishment: 'M12 3v18 M3 12h18 M5 5l14 14 M19 5 5 19',
   'Audit log': 'M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5',
+  'Warehouse reports': 'M4 4v16h16 M8 16v-4 M12 16V8 M16 16V5',
   Administration: 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 8v6 M17 11h6',
   Delegations: 'M16 3h5v5 M4 20 21 3 M8 3H3v5m18 8v5h-5 M3 8l5 5',
   Inventory: 'M3 4h18v16H3z M7 8h4v4H7z M14 8h3 M14 12h3 M7 16h10',
@@ -221,7 +224,7 @@ function Dashboard({ session, refresh }) {
   const [open, setOpen] = useState(false)
   const pages = ['Overview']
   if (['ADMIN', 'CHEF_ENTREPOT', 'CLIENT'].includes(role)) pages.push('Articles')
-  if (['ADMIN', 'CHEF_ENTREPOT'].includes(role)) pages.push('Locations')
+  if (['ADMIN', 'CHEF_ENTREPOT'].includes(role)) pages.push('Locations', 'Warehouse reports')
   if (role === 'CHEF_ENTREPOT') pages.push('Delegations')
   if (['ADMIN', 'CHEF_ENTREPOT', 'PREPARATEUR'].includes(role)) pages.push('Inventory')
   if (['ADMIN', 'CHEF_ENTREPOT', 'PREPARATEUR'].includes(role)) pages.push('Inventory alerts')
@@ -309,6 +312,7 @@ function Dashboard({ session, refresh }) {
         page === 'Anomaly review' ? <AnomalyReview /> :
         page === 'Inventory alerts' ? <InventoryAlerts role={role} /> :
         page === 'Billing' ? <Billing role={role} /> :
+        page === 'Warehouse reports' ? <WarehouseReports /> :
         page === 'Locations' ? <Locations role={role} /> :
           <Overview session={session} refresh={refresh} access={page === 'My access'} pages={pages} navigate={navigate} />}
     </main>

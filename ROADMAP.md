@@ -88,7 +88,7 @@ StockPro/
 - [ ] **JAX-RS (`/api/v1`):** OpenAPI/Swagger docs, DTOs only (no exposed JPA entities), `ExceptionMapper`.
 - [ ] **WebSocket:** authenticated notifications and alerts (F-26, RM-05).
 - [ ] **JMS (MDB + Producers):** publish domain events to topic, consume counts/anomalies from queue, configure DLQ.
-- [ ] **Reporting & Exports (`F-30`–`F-32`):** KPIs, PDF reports and Excel exports.
+- [x] **Reporting & Exports (`F-30`–`F-32`):** Warehouse KPIs, scoped filters, daily activity chart, PDF reports and Excel exports.
 
 ---
 

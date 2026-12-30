@@ -10,7 +10,7 @@ import java.io.IOException;
 @WebServlet({"/articles", "/locations", "/delegations", "/inventory", "/inventory-alerts",
         "/billing", "/anomaly-review", "/receptions", "/picking-waves", "/packing",
         "/outbound-orders", "/shipments", "/suppliers", "/purchase-orders", "/replenishment",
-        "/administration", "/audit-log", "/notifications", "/my-access"})
+        "/administration", "/audit-log", "/warehouse-reports", "/notifications", "/my-access"})
 public class WorkspaceServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)

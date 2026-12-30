@@ -81,6 +81,7 @@ public class BillingResource {
     @PreDestroy void stop() { if (client != null) client.close(); }
 
     @RolesAllowed("ADMIN")
+    @jakarta.interceptor.ExcludeClassInterceptors
     @jakarta.ejb.TransactionAttribute(jakarta.ejb.TransactionAttributeType.NOT_SUPPORTED)
     public BigDecimal reportRevenue(Long clientId, Instant start, Instant end) {
         String search = "?start=" + encode(start.toString()) + "&end=" + encode(end.toString());

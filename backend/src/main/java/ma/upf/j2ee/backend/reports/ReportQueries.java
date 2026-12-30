@@ -88,7 +88,8 @@ final class ReportQueries {
                 sum(picked) as picked, sum(receipts) as receipts, sum(shipments) as shipments
             from events group by 1
         ), summary as (
-            select (select count(*) from picked_lines) as lines,
+            select (select count(*) from picked_lines l join vague v on v.id=l.vague_id
+                    where v.terminee_le is not null and v.terminee_le>v.cree_le) as lines,
                 (select hours from picking_hours) as hours, parcels, errors,
                 (select avg(extract(epoch from finished-debut_quai))/3600
                   from stored where finished>=debut_quai) as putaway_hours

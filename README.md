@@ -64,6 +64,12 @@ WildFly validates the signed-in warehouse role and scope, derives the expected s
 
 ADMIN and CHEF_ENTREPOT users can open **Anomaly review** to filter and review reported issues in their authorized warehouse scope. The workflow permits `DECLAREE → EN_VERIFICATION → CORRIGEE/REJETEE → CLOTUREE`; every transition requires a note and records its actor and timestamp. Version checks reject stale updates, and the history remains available after closure.
 
+## Warehouse reports (F-30–F-32)
+
+Open **Warehouse reports** as an administrator or warehouse manager. Filter by warehouse, client, article family, and inclusive Casablanca dates. The daily activity chart, PDF and Excel use the applied filters. Current occupancy uses the live stock snapshot. The period KPIs include picking throughput from closed waves, parcel weight discrepancies, time from scheduled dock start to putaway, and stock turnover reconstructed from confirmed movements. The revenue card shows invoices less credit notes issued in the selected period. It is available to administrators across all warehouses and families because billing records amounts by client.
+
+With the local demo stack running and demo receipts, shipments and invoices in the default 30-day period, run `python3 infra/keycloak/check-reports.py`. It checks filters, warehouse scope and both downloads. Add `--output-dir /path/to/local/folder` to retain the exports for inspection.
+
 ## Inventory alerts (F-21)
 
 Open **Inventory alerts** as ADMIN, CHEF_ENTREPOT or PREPARATEUR. Managers set minimum and maximum Celsius limits for each zone that contains `FROID` locations. Temperature readings posted through the authenticated inventory API are checked and any out-of-range reading is stored as an alert immediately. Cycle counts generate an alert when the absolute variance is greater than 2% of expected quantity; a non-zero count against an expected zero is treated as critical. Alert history is filtered to the caller’s warehouse assignments. The current screen supports authenticated reading entry; physical sensor connectivity and push delivery through `notification-svc` remain future integrations.

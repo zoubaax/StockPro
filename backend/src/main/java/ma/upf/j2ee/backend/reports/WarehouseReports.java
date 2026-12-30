@@ -78,10 +78,10 @@ public class WarehouseReports {
                 new Metric("Location occupancy", ratio(count(stock[1]) * 100, decimal(stock[2])), "%",
                         "Current snapshot. Locations holding matching stock as a share of unblocked locations."),
                 new Metric("Picked lines per hour", ratio(count(detail[4]), decimal(detail[5])), "lines/h",
-                        "Completed order lines per elapsed picking-wave hour. Mixed waves contribute their full elapsed time."),
+                        "Completed lines per elapsed hour in closed picking waves. Mixed waves contribute their full elapsed time."),
                 new Metric("Picking discrepancy rate", ratio(count(detail[7]) * 100, decimal(detail[6])), "%",
                         "Share of checked parcels with more than 5% weight deviation."),
-                new Metric("Putaway delay", decimal(detail[8]), "h",
+                new Metric("Putaway delay", rounded(detail[8]), "h",
                         "Average from scheduled dock start to completed putaway for receipts with a dock slot."),
                 new Metric("Stock turnover", ratio(count(stock[5]), decimal(stock[3]).add(decimal(stock[4])).divide(BigDecimal.valueOf(2))), "×",
                         "Stock issues divided by the average opening and closing balance reconstructed from movements."),
@@ -137,6 +137,10 @@ public class WarehouseReports {
 
     private static BigDecimal decimal(Object value) {
         return value == null ? null : new BigDecimal(value.toString());
+    }
+
+    private static BigDecimal rounded(Object value) {
+        return value == null ? null : decimal(value).setScale(2, RoundingMode.HALF_UP);
     }
 
     private static BigDecimal ratio(long numerator, BigDecimal denominator) {
